@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>ペンライト</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        background: #000;
+        color: #fff;
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+        overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button, [role="button"], select, input { min-height: 2.25rem; }
+      button { font: inherit; cursor: pointer; }
+
+      /* ---- light surface ---- */
+      #light { position: fixed; inset: 0; background: #ff8fbf; transition: background-color .18s linear; }
+      #dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+      #flashName {
+        position: fixed; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; text-align: center;
+        pointer-events: none; padding: 1rem;
+        opacity: 0; transition: opacity .35s ease;
+      }
+      #flashName.show { opacity: 1; }
+      #flashName .fname { font-size: clamp(2rem, 9vw, 4.2rem); font-weight: 800; letter-spacing: .04em; line-height: 1.15; }
+      #flashName .fcolor { font-size: clamp(1rem, 4.5vw, 1.4rem); font-weight: 700; margin-top: .4rem; }
+      #flashName.onDark { color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.45), 0 0 3px rgba(0,0,0,.5); }
+      #flashName.onLight { color: #141414; text-shadow: 0 1px 10px rgba(255,255,255,.55); }
+
+      /* ---- control panel ---- */
+      #panel {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        bottom: calc(.6rem + env(safe-area-inset-bottom));
+        width: min(680px, calc(100vw - 1.2rem));
+        max-height: 66dvh; display: flex; flex-direction: column;
+        background: rgba(16, 16, 20, .93);
+        border: 1px solid rgba(255,255,255,.16);
+        border-radius: 18px;
+        box-shadow: 0 12px 40px rgba(0,0,0,.55);
+        backdrop-filter: blur(10px);
+        transition: opacity .3s ease, transform .3s ease;
+        z-index: 10;
+      }
+      body.ui-hidden #panel { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(12px); }
+      #showBtn {
+        position: fixed; right: calc(.8rem + env(safe-area-inset-right));
+        bottom: calc(.8rem + env(safe-area-inset-bottom));
+        width: 52px; height: 52px; border-radius: 50%;
+        border: 1px solid rgba(255,255,255,.35);
+        background: rgba(16,16,20,.75); color: #fff; font-size: 1.35rem;
+        display: none; align-items: center; justify-content: center; z-index: 11;
+      }
+      body.ui-hidden #showBtn { display: flex; }
+
+      .p-head {
+        display: flex; align-items: center; gap: .6rem;
+        padding: .65rem .8rem .55rem;
+      }
+      .p-head .now { flex: 1; min-width: 0; }
+      .p-head .now .n1 { font-weight: 800; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .p-head .now .n2 { font-size: .78rem; color: #bdbdc6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .hbtn {
+        flex: none; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08);
+        color: #fff; border-radius: 10px; padding: .35rem .7rem; font-size: .85rem; font-weight: 700;
+      }
+      .hbtn[aria-pressed="true"] { background: #fff; color: #141419; }
+
+      .tabs { display: flex; gap: .4rem; padding: 0 .8rem .55rem; }
+      .tab {
+        flex: 1; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #cfcfda;
+        border-radius: 999px; padding: .4rem .2rem; font-size: .9rem; font-weight: 700;
+      }
+      .tab[aria-selected="true"] { background: #fff; color: #141419; border-color: #fff; }
+
+      .tabpage { display: none; overflow-y: auto; padding: 0 .8rem .85rem; }
+      .tabpage.active { display: block; }
+      .sec-label { font-size: .78rem; font-weight: 700; color: #a9a9b5; margin: .55rem 0 .4rem; }
+      .sec-label:first-child { margin-top: .1rem; }
+
+      .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: .45rem; }
+      .sw {
+        border: 2px solid rgba(255,255,255,.25); border-radius: 12px; height: 52px;
+        display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px;
+        font-size: .62rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8);
+      }
+      .sw[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #fff inset; }
+      .rowflex { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+      input[type="color"] { width: 52px; height: 40px; border: 1px solid rgba(255,255,255,.3); border-radius: 10px; background: none; padding: 2px; }
+      input[type="range"] { flex: 1; min-width: 130px; accent-color: #fff; height: 2.25rem; }
+      .val { font-size: .82rem; color: #cfcfda; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+
+      .chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+      .chip {
+        border: 1px solid rgba(255,255,255,.25); background: transparent; color: #e6e6ee;
+        border-radius: 999px; padding: .35rem .75rem; font-size: .85rem; font-weight: 700;
+      }
+      .chip[aria-pressed="true"] { background: #fff; color: #141419; border-color: #fff; }
+      input[type="search"] {
+        width: 100%; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.22);
+        color: #fff; border-radius: 10px; padding: .5rem .7rem; font-size: 1rem;
+      }
+      input[type="search"]::placeholder { color: #8f8f9c; }
+      #idolList { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: .45rem; margin-top: .55rem; }
+      .idol {
+        display: flex; align-items: center; gap: .5rem; text-align: left;
+        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+        border-radius: 12px; padding: .45rem .55rem; color: #fff; min-height: 48px;
+      }
+      .idol .dot { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); }
+      .idol .inm { font-weight: 700; font-size: .92rem; line-height: 1.2; }
+      .idol .icl { font-size: .7rem; color: #bdbdc6; }
+      .idol[aria-pressed="true"] { border-color: #fff; background: rgba(255,255,255,.16); }
+      .empty-note { color: #a9a9b5; font-size: .88rem; padding: .6rem 0; }
+
+      .modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .45rem; }
+      .mode {
+        border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.05); color: #fff;
+        border-radius: 12px; padding: .5rem .3rem; font-weight: 700; font-size: .9rem;
+      }
+      .mode[aria-pressed="true"] { background: #fff; color: #141419; }
+      .bigbtn {
+        width: 100%; border-radius: 12px; padding: .7rem; font-weight: 800; font-size: 1rem;
+        border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff;
+        display: flex; align-items: center; justify-content: center; gap: .5rem;
+      }
+      .bigbtn.on { background: #e63329; border-color: #e63329; color: #fff; }
+      .bigbtn:disabled { opacity: .45; cursor: not-allowed; }
+      .status { font-size: .85rem; color: #cfcfda; min-height: 1.3em; margin-top: .45rem; line-height: 1.5; }
+      .status .heard { color: #fff; font-weight: 700; }
+      .warn { font-size: .78rem; color: #9a9aa6; line-height: 1.5; margin-top: .5rem; }
+      #candidates { display: none; margin-top: .5rem; }
+      #candidates.show { display: block; }
+      #candidates .cand { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .35rem; }
+      .meter { height: 8px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; margin-top: .5rem; }
+      .meter > div { height: 100%; width: 0%; background: #fff; border-radius: 99px; transition: width .06s linear; }
+      .hint-top {
+        position: fixed; top: calc(.6rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+        font-size: .8rem; color: #fff; background: rgba(0,0,0,.45); padding: .35rem .8rem; border-radius: 999px;
+        pointer-events: none; transition: opacity .4s; white-space: nowrap; z-index: 9;
+      }
+      body.ui-hidden .hint-top { opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="light" aria-hidden="true"></div>
+    <div id="dim" aria-hidden="true"></div>
+
+    <div id="flashName" class="onDark" aria-live="polite">
+      <div class="fname" id="flashNameMain"></div>
+      <div class="fcolor" id="flashNameSub"></div>
+    </div>
+
+    <div class="hint-top" id="hintTop">画面タップで次の色 ・ 左右スワイプでも切替</div>
+
+    <button id="showBtn" type="button" aria-label="操作パネルを表示">⚙</button>
+
+    <section id="panel" aria-label="ペンライト操作パネル">
+      <div class="p-head">
+        <div class="now">
+          <div class="n1" id="nowName">ピンク</div>
+          <div class="n2" id="nowSub">プリセットカラー</div>
+        </div>
+        <button class="hbtn" id="wakeBtn" type="button" aria-pressed="false">画面ON維持</button>
+        <button class="hbtn" id="fsBtn" type="button">全画面</button>
+        <button class="hbtn" id="hideBtn" type="button">隠す</button>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="設定の切り替え">
+        <button class="tab" role="tab" id="tab-color" aria-selected="true" data-tab="color" type="button">カラー</button>
+        <button class="tab" role="tab" id="tab-idol" aria-selected="false" data-tab="idol" type="button">アイドル</button>
+        <button class="tab" role="tab" id="tab-mode" aria-selected="false" data-tab="mode" type="button">モード・音声</button>
+      </div>
+
+      <!-- カラー -->
+      <div class="tabpage active" id="page-color" role="tabpanel" aria-labelledby="tab-color">
+        <div class="sec-label">ペンライトカラー</div>
+        <div class="swatches" id="swatches"></div>
+        <div class="sec-label">好きな色を作る</div>
+        <div class="rowflex">
+          <input type="color" id="customColor" value="#ff8fbf" aria-label="カスタムカラー" />
+          <span style="font-size:.88rem;color:#cfcfda">タップして色を選ぶと、その色で光ります</span>
+        </div>
+        <div class="sec-label">明るさ</div>
+        <div class="rowflex">
+          <input type="range" id="bright" min="20" max="100" value="100" aria-label="明るさ" />
+          <span class="val" id="brightVal">100%</span>
+        </div>
+        <p class="warn">一番明るくするには、スマホ本体の画面の明るさも最大にしてください。長時間の最大輝度は電池を消費します。</p>
+      </div>
+
+      <!-- アイドル -->
+      <div class="tabpage" id="page-idol" role="tabpanel" aria-labelledby="tab-idol">
+        <div class="sec-label">ブランドで絞り込む</div>
+        <div class="chips" id="brandChips"></div>
+        <div class="sec-label">名前で探す</div>
+        <input type="search" id="idolSearch" placeholder="例：卯月、凛、未来、輝…" aria-label="アイドル名で検索" />
+        <div id="idolList"></div>
+        <p class="warn">アイドルを選ぶと、そのアイドルのイメージカラーで画面が光ります。色は各アイドルの公式イメージカラーをもとにした近似色です。</p>
+      </div>
+
+      <!-- モード・音声 -->
+      <div class="tabpage" id="page-mode" role="tabpanel" aria-labelledby="tab-mode">
+        <div class="sec-label">光り方</div>
+        <div class="modes" id="modeBtns">
+          <button class="mode" type="button" data-mode="steady" aria-pressed="true">常時点灯</button>
+          <button class="mode" type="button" data-mode="slow" aria-pressed="false">ゆっくり点滅</button>
+          <button class="mode" type="button" data-mode="blink" aria-pressed="false">点滅</button>
+          <button class="mode" type="button" data-mode="strobe" aria-pressed="false">ストロボ</button>
+          <button class="mode" type="button" data-mode="rainbow" aria-pressed="false">レインボー</button>
+          <button class="mode" type="button" data-mode="music" aria-pressed="false">音楽に反応</button>
+        </div>
+        <div class="sec-label">点滅の速さ</div>
+        <div class="rowflex">
+          <input type="range" id="speed" min="1" max="10" value="5" aria-label="点滅の速さ" />
+          <span class="val" id="speedVal">5</span>
+        </div>
+
+        <div class="sec-label">音声でアイドルを選ぶ</div>
+        <button class="bigbtn" id="voiceBtn" type="button">🎤 音声で選ぶ（名前を言ってください）</button>
+        <div class="status" id="voiceStatus" role="status"></div>
+        <div id="candidates">
+          <div style="font-size:.88rem;font-weight:700">候補が複数あります。タップして選んでください。</div>
+          <div class="cand" id="candList"></div>
+        </div>
+
+        <div class="sec-label">音楽に反応（サウンドリアクティブ）</div>
+        <button class="bigbtn" id="musicBtn" type="button">🎵 マイクで音楽に反応する</button>
+        <div class="meter" aria-hidden="true"><div id="levelBar"></div></div>
+        <div class="status" id="musicStatus" role="status"></div>
+
+        <div class="sec-label">その他の操作</div>
+        <div class="rowflex">
+          <button class="hbtn" id="shakeBtn" type="button" aria-pressed="false">振って色変更：OFF</button>
+        </div>
+        <p class="warn">点滅・ストロボは速い光の点滅です。光に敏感な方はご注意ください。マイクと音声認識は、開始ボタンを押したときだけ使い、音声を録音・送信して保存することはありません（音声認識はブラウザの仕組みで処理されます）。</p>
+      </div>
+    </section>
+
+    <script>
+    "use strict";
+    /* ============ データ ============ */
+    var BRANDS = {
+      "765": "765PRO ALLSTARS",
+      "cg":  "シンデレラガールズ",
+      "ml":  "ミリオンライブ！",
+      "sm":  "SideM",
+      "sc":  "シャイニーカラーズ",
+      "gk":  "学園アイドルマスター"
+    };
+    /* [ブランド, 名前, 名(下の名前), 読み, 名の読み, 色, 色名] */
+    var IDOLS = [
+      /* 765PRO ALLSTARS */
+      ["765","天海春香","春香","あまみはるか","はるか","#E8303C","赤"],
+      ["765","如月千早","千早","きさらぎちはや","ちはや","#2B4BD8","青"],
+      ["765","星井美希","美希","ほしいみき","みき","#B4D738","若草色"],
+      ["765","萩原雪歩","雪歩","はぎわらゆきほ","ゆきほ","#9FD8EF","水色"],
+      ["765","高槻やよい","やよい","たかつきやよい","やよい","#F68B1F","オレンジ"],
+      ["765","菊地真","真","きくちまこと","まこと","#3A3A3A","黒"],
+      ["765","双海亜美","亜美","ふたみあみ","あみ","#FFD400","黄色"],
+      ["765","双海真美","真美","ふたみまみ","まみ","#FFD400","黄色"],
+      ["765","水瀬伊織","伊織","みなせいおり","いおり","#FF7EB6","ピンク"],
+      ["765","三浦あずさ","あずさ","みうらあずさ","あずさ","#92318D","紫"],
+      ["765","四条貴音","貴音","しじょうたかね","たかね","#A6122D","臙脂"],
+      ["765","我那覇響","響","がなはひびき","ひびき","#01A0B4","ターコイズブルー"],
+      ["765","秋月律子","律子","あきづきりつこ","りつこ","#0E7A3D","緑"],
+      /* シンデレラガールズ */
+      ["cg","島村卯月","卯月","しまむらうづき","うづき","#FF8FBF","ピンク"],
+      ["cg","渋谷凛","凛","しぶやりん","りん","#2B5FE3","青"],
+      ["cg","本田未央","未央","ほんだみお","みお","#FF8C1A","オレンジ"],
+      ["cg","城ヶ崎美嘉","美嘉","じょうがさきみか","みか","#FF4FA3","ピンク"],
+      ["cg","城ヶ崎莉嘉","莉嘉","じょうがさきりか","りか","#FFB300","イエローオレンジ"],
+      ["cg","安部菜々","菜々","あべなな","なな","#FFB7D5","薄ピンク"],
+      ["cg","神崎蘭子","蘭子","かんざきらんこ","らんこ","#8E44AD","紫"],
+      ["cg","前川みく","みく","まえかわみく","みく","#FF6FA5","ピンク"],
+      ["cg","双葉杏","杏","ふたばあんず","あんず","#F5D76E","クリームイエロー"],
+      ["cg","諸星きらり","きらり","もろぼしきらり","きらり","#FFD93D","黄色"],
+      ["cg","赤城みりあ","みりあ","あかぎみりあ","みりあ","#E53935","赤"],
+      ["cg","新田美波","美波","にったみなみ","みなみ","#3D5AFE","青"],
+      ["cg","緒方智絵里","智絵里","おがたちえり","ちえり","#66BB6A","緑"],
+      ["cg","神谷奈緒","奈緒","かみやなお","なお","#7E57C2","紫"],
+      ["cg","北条加蓮","加蓮","ほうじょうかれん","かれん","#4FC3F7","水色"],
+      ["cg","三村かな子","かな子","みむらかなこ","かなこ","#FFA726","オレンジ"],
+      ["cg","大槻唯","唯","おおつきゆい","ゆい","#FFEB3B","黄色"],
+      ["cg","高垣楓","楓","たかがきかえで","かえで","#43A047","緑"],
+      ["cg","川島瑞樹","瑞樹","かわしまみずき","みずき","#26A69A","青緑"],
+      ["cg","白坂小梅","小梅","しらさかこうめ","こうめ","#E8E8E8","白"],
+      ["cg","アナスタシア","アナスタシア","あなすたしあ","あなすたしあ","#81D4FA","水色"],
+      ["cg","輿水幸子","幸子","こしみずさちこ","さちこ","#AED581","黄緑"],
+      ["cg","小早川紗枝","紗枝","こばやかわさえ","さえ","#B39DDB","藤色"],
+      ["cg","二宮飛鳥","飛鳥","にのみやあすか","あすか","#5E35B1","深紫"],
+      ["cg","速水奏","奏","はやみかなで","かなで","#3949AB","藍色"],
+      ["cg","塩見周子","周子","しおみしゅうこ","しゅうこ","#AB47BC","紫"],
+      ["cg","宮本フレデリカ","フレデリカ","みやもとふれでりか","ふれでりか","#F48FB1","ピンク"],
+      ["cg","姫川友紀","友紀","ひめかわゆき","ゆき","#EF5350","赤"],
+      ["cg","上条春菜","春菜","かみじょうはるな","はるな","#90CAF9","水色"],
+      ["cg","佐久間まゆ","まゆ","さくままゆ","まゆ","#EC407A","ピンク"],
+      ["cg","小日向美穂","美穂","こひなたみほ","みほ","#FFCC80","薄オレンジ"],
+      ["cg","多田李衣菜","李衣菜","ただりいな","りいな","#FF7043","オレンジ"],
+      ["cg","十時愛梨","愛梨","とときあいり","あいり","#F8BBD0","薄ピンク"],
+      ["cg","星輝子","輝子","ほししょうこ","しょうこ","#9575CD","紫"],
+      ["cg","及川雫","雫","おいかわしずく","しずく","#A5D6A7","薄緑"],
+      ["cg","乙倉悠貴","悠貴","おとくらゆうき","ゆうき","#CE93D8","薄紫"],
+      ["cg","松永涼","涼","まつながりょう","りょう","#607D8B","青灰色"],
+      ["cg","依田芳乃","芳乃","よりたよしの","よしの","#C5E1A5","若草色"],
+      ["cg","関裕美","裕美","せきひろみ","ひろみ","#FFCDD2","薄ピンク"],
+      ["cg","三船美優","美優","みふねみゆ","みゆ","#80CBC4","青緑"],
+      ["cg","藤原肇","肇","ふじわらはじめ","はじめ","#A1887F","茶色"],
+      ["cg","鷺沢文香","文香","さぎさわふみか","ふみか","#7986CB","藍色"],
+      ["cg","市原仁奈","仁奈","いちはらにな","にな","#FFEE58","黄色"],
+      ["cg","喜多見柚","柚","きたみゆず","ゆず","#FFCA28","黄色"],
+      ["cg","南条光","光","なんじょうひかる","ひかる","#FFD54F","黄色"],
+      ["cg","喜多日菜子","日菜子","きたひなこ","ひなこ","#F06292","ピンク"],
+      /* ミリオンライブ！ */
+      ["ml","春日未来","未来","かすがみらい","みらい","#EA5B76","ローズピンク"],
+      ["ml","最上静香","静香","もがみしずか","しずか","#4C6CB3","青"],
+      ["ml","伊吹翼","翼","いぶきつばさ","つばさ","#F39800","オレンジ"],
+      ["ml","北沢志保","志保","きたざわしほ","しほ","#6A4C93","紫"],
+      ["ml","田中琴葉","琴葉","たなかことは","ことは","#7AC74F","緑"],
+      ["ml","島原エレナ","エレナ","しまばらえれな","えれな","#FFD23F","黄色"],
+      ["ml","佐竹美奈子","美奈子","さたけみなこ","みなこ","#F28C28","オレンジ"],
+      ["ml","所恵美","恵美","ところめぐみ","めぐみ","#FF6B9D","ピンク"],
+      ["ml","徳川まつり","まつり","とくがわまつり","まつり","#5BC0EB","水色"],
+      ["ml","箱崎星梨花","星梨花","はこざきせりか","せりか","#7FD1F0","水色"],
+      ["ml","野々原茜","茜","ののはらあかね","あかね","#E63B2E","赤"],
+      ["ml","望月杏奈","杏奈","もちづきあんな","あんな","#B388EB","薄紫"],
+      ["ml","ロコ","ロコ","ろこ","ろこ","#FFD93D","黄色"],
+      ["ml","七尾百合子","百合子","ななおゆりこ","ゆりこ","#F6E27A","薄黄色"],
+      ["ml","高山紗代子","紗代子","たかやまさよこ","さよこ","#C94F7C","ローズ"],
+      ["ml","松田亜利沙","亜利沙","まつだありさ","ありさ","#AB7BE8","紫"],
+      ["ml","高坂海美","海美","こうさかうみ","うみ","#3FA7D6","青"],
+      ["ml","中谷育","育","なかたにいく","いく","#FF9FB2","ピンク"],
+      ["ml","天空橋朋花","朋花","てんくうばしともか","ともか","#DCE9F5","白"],
+      ["ml","エミリー","エミリー","えみりー","えみりー","#C3A6E8","ラベンダー"],
+      ["ml","北上麗花","麗花","きたかみれいか","れいか","#F2F2F2","白"],
+      ["ml","木下ひなた","ひなた","きのしたひなた","ひなた","#FFB84D","オレンジ"],
+      ["ml","桜守歌織","歌織","さくらもりかおり","かおり","#F7C8D3","薄ピンク"],
+      ["ml","篠宮可憐","可憐","しのみやかれん","かれん","#8FD694","緑"],
+      ["ml","矢吹可奈","可奈","やぶきかな","かな","#B5D94E","黄緑"],
+      ["ml","横山奈緒","奈緒","よこやまなお","なお","#4CAF7D","緑"],
+      ["ml","二階堂千鶴","千鶴","にかいどうちづる","ちづる","#8E2A3C","ワインレッド"],
+      ["ml","馬場このみ","このみ","ばばこのみ","このみ","#C98A5E","茶色"],
+      ["ml","大神環","環","おおがみたまき","たまき","#E4572E","赤橙色"],
+      ["ml","豊川風花","風花","とよかわふうか","ふうか","#6FBF73","緑"],
+      ["ml","宮尾美也","美也","みやおみや","みや","#FFC93C","黄色"],
+      ["ml","福田のり子","のり子","ふくだのりこ","のりこ","#F7D038","黄色"],
+      ["ml","真壁瑞希","瑞希","まかべみずき","みずき","#7AC7E3","水色"],
+      ["ml","百瀬莉緒","莉緒","ももせりお","りお","#9B59B6","紫"],
+      ["ml","永吉昴","昴","ながよしすばる","すばる","#3D6DB5","青"],
+      ["ml","周防桃子","桃子","すおうももこ","ももこ","#FFA8C5","ピンク"],
+      ["ml","ジュリア","ジュリア","じゅりあ","じゅりあ","#2F2F35","黒"],
+      ["ml","白石紬","紬","しらいしつむぎ","つむぎ","#EAF4FA","白"],
+      /* SideM */
+      ["sm","天道輝","輝","てんどうてる","てる","#E60012","赤"],
+      ["sm","桜庭薫","薫","さくらばかおる","かおる","#2E4A9B","紺青"],
+      ["sm","柏木翼","翼","かしわぎつばさ","つばさ","#5AC8FA","水色"],
+      ["sm","鷹城恭二","恭二","たかじょうきょうじ","きょうじ","#3FA34D","緑"],
+      ["sm","ピエール","ピエール","ぴえーる","ぴえーる","#FFD93D","黄色"],
+      ["sm","渡辺みのり","みのり","わたなべみのり","みのり","#FF9FB2","ピンク"],
+      ["sm","伊集院北斗","北斗","いじゅういんほくと","ほくと","#7B4FA6","紫"],
+      ["sm","天ヶ瀬冬馬","冬馬","あまがせとうま","とうま","#D32F2F","赤"],
+      ["sm","御手洗翔太","翔太","みたらいしょうた","しょうた","#4FC3F7","水色"],
+      ["sm","伊瀬谷四季","四季","いせやしき","しき","#FFC400","黄色"],
+      ["sm","天峰秀","秀","あまみねしゅう","しゅう","#FF8A00","オレンジ"],
+      ["sm","葛之葉雨彦","雨彦","くずのはあめひこ","あめひこ","#4A4A68","暗紫"],
+      ["sm","紅井朱雀","朱雀","あかいすざく","すざく","#E53935","赤"],
+      ["sm","黒野玄武","玄武","くろのげんぶ","げんぶ","#3949AB","青"],
+      ["sm","神谷幸広","幸広","かみやゆきひろ","ゆきひろ","#66BB6A","緑"],
+      ["sm","東雲荘一郎","荘一郎","しののめそういちろう","そういちろう","#8D6E63","茶色"],
+      ["sm","卯月巻緒","巻緒","うづきまきお","まきお","#F48FB1","ピンク"],
+      ["sm","水嶋咲","咲","みずしまさき","さき","#81D4FA","水色"],
+      ["sm","橘志狼","志狼","たちばなしろう","しろう","#FB8C00","オレンジ"],
+      ["sm","大河タケル","タケル","たいがたける","たける","#1E88E5","青"],
+      ["sm","牙崎漣","漣","きざきれん","れん","#6A1B9A","紫"],
+      ["sm","岡村直央","直央","おかむらなお","なお","#9CCC65","黄緑"],
+      ["sm","蒼井享介","享介","あおいきょうすけ","きょうすけ","#FDD835","黄色"],
+      ["sm","蒼井悠介","悠介","あおいゆうすけ","ゆうすけ","#7CB342","緑"],
+      ["sm","姫野かのん","かのん","ひめのかのん","かのん","#F8BBD0","ピンク"],
+      ["sm","秋山隼人","隼人","あきやまはやと","はやと","#FF7043","オレンジ"],
+      ["sm","冬美旬","旬","ふゆみじゅん","じゅん","#42A5F5","青"],
+      ["sm","榊夏来","夏来","さかきなつき","なつき","#9575CD","紫"],
+      ["sm","若里春名","春名","わかさとはるな","はるな","#AED581","黄緑"],
+      ["sm","硲道夫","道夫","はざまみちお","みちお","#78909C","青灰色"],
+      ["sm","山下次郎","次郎","やましたじろう","じろう","#C0B49A","ベージュ"],
+      ["sm","猫柳キリオ","キリオ","ねこやなぎきりお","きりお","#FFCA28","黄色"],
+      ["sm","清澄九郎","九郎","きよすみくろう","くろう","#ECEFF1","白"],
+      ["sm","兜大吾","大吾","かぶとだいご","だいご","#EF5350","赤"],
+      ["sm","秋月涼","涼","あきづきりょう","りょう","#66BB6A","緑"],
+      ["sm","九十九一希","一希","つくもかずき","かずき","#5C6BC0","藍色"],
+      ["sm","華村翔真","翔真","はなむらしょうま","しょうま","#FF80AB","ピンク"],
+      ["sm","円城寺道流","道流","えんじょうじみちる","みちる","#90A4AE","灰青色"],
+      ["sm","古論クリス","クリス","ころんくりす","くりす","#4DD0E1","水色"],
+      ["sm","信玄誠司","誠司","しんげんせいじ","せいじ","#A1887F","茶色"],
+      ["sm","木村龍","龍","きむらりゅう","りゅう","#FB8C00","オレンジ"],
+      /* シャイニーカラーズ */
+      ["sc","櫻木真乃","真乃","さくらぎまの","まの","#FF8FAB","ピンク"],
+      ["sc","風野灯織","灯織","かざのひおり","ひおり","#3D6DB5","青"],
+      ["sc","八宮めぐる","めぐる","はちみやめぐる","めぐる","#FFD93D","黄色"],
+      ["sc","月岡恋鐘","恋鐘","つきおかこがね","こがね","#FFB300","金色"],
+      ["sc","田中摩美々","摩美々","たなかまみみ","まみみ","#8E6CC8","紫"],
+      ["sc","白瀬咲耶","咲耶","しらせさくや","さくや","#E8F4FA","白"],
+      ["sc","幽谷霧子","霧子","ゆうこくきりこ","きりこ","#9AD1E8","水色"],
+      ["sc","小宮果穂","果穂","こみやかほ","かほ","#E53935","赤"],
+      ["sc","園田智代子","智代子","そのだちよこ","ちよこ","#8A5A44","茶色"],
+      ["sc","西城樹里","樹里","さいじょうじゅり","じゅり","#FB8C00","オレンジ"],
+      ["sc","杜野凛世","凛世","もりのりんぜ","りんぜ","#35508A","紺色"],
+      ["sc","有栖川夏葉","夏葉","ありすがわなつは","なつは","#43A047","緑"],
+      ["sc","大崎甘奈","甘奈","おおさきあまな","あまな","#FF9FB2","ピンク"],
+      ["sc","大崎甜花","甜花","おおさきてんか","てんか","#B39DDB","薄紫"],
+      ["sc","桑山千雪","千雪","くわやまちゆき","ちゆき","#F5F5F5","白"],
+      ["sc","芹沢あさひ","あさひ","せりざわあさひ","あさひ","#FF8A3D","オレンジ"],
+      ["sc","黛冬優子","冬優子","まゆずみふゆこ","ふゆこ","#5E4B8B","紫"],
+      ["sc","和泉愛依","愛依","いずみめい","めい","#EF5350","赤"],
+      ["sc","浅倉透","透","あさくらとおる","とおる","#7FD1F0","水色"],
+      ["sc","樋口円香","円香","ひぐちまどか","まどか","#9575CD","紫"],
+      ["sc","福丸小糸","小糸","ふくまるこいと","こいと","#AED581","黄緑"],
+      ["sc","市川雛菜","雛菜","いちかわひなな","ひなな","#FFD54F","黄色"],
+      ["sc","七草にちか","にちか","ななくさにちか","にちか","#66BB6A","緑"],
+      ["sc","緋田美琴","美琴","あけたみこと","みこと","#607D8B","青灰色"],
+      ["sc","斑鳩ルカ","ルカ","いかるがるか","るか","#37474F","黒"],
+      ["sc","鈴木羽那","羽那","すずきはな","はな","#F48FB1","ピンク"],
+      ["sc","郁田はるき","はるき","いくたはるき","はるき","#FFCA28","黄色"],
+      /* 学園アイドルマスター */
+      ["gk","花海咲季","咲季","はなみさき","さき","#E53935","赤"],
+      ["gk","月村手毬","手毬","つきむらてまり","てまり","#3D6DB5","青"],
+      ["gk","藤田ことね","ことね","ふじたことね","ことね","#FFD93D","黄色"],
+      ["gk","有村麻央","麻央","ありむらまお","まお","#8E6CC8","紫"],
+      ["gk","葛城リーリヤ","リーリヤ","かつらぎりーりや","りーりや","#EAF4FA","白"],
+      ["gk","倉本千奈","千奈","くらもとちな","ちな","#FF9FB2","ピンク"],
+      ["gk","紫雲清夏","清夏","しうんすみか","すみか","#66BB6A","緑"],
+      ["gk","篠澤広","広","しのさわひろ","ひろ","#9AD1E8","水色"],
+      ["gk","花海佑芽","佑芽","はなみうめ","うめ","#FB8C00","オレンジ"],
+      ["gk","秦谷美鈴","美鈴","はたやみすず","みすず","#B39DDB","薄紫"],
+      ["gk","十王星南","星南","じゅうおうせな","せな","#F4C542","金色"],
+      ["gk","雨夜燕","燕","あまやつばめ","つばめ","#78909C","青灰色"]
+    ];
+    IDOLS.forEach(function(r, i){
+      r.push({
+        brand: r[0], name: r[1], given: r[2], yomi: r[3], givenYomi: r[4], hex: r[5], colorName: r[6],
+        surname: (r[2] === r[1]) ? "" : r[1].slice(0, r[1].length - r[2].length),
+        idx: i
+      });
+    });
+    var IDOL = IDOLS.map(function(r){ return r[7]; });
+
+    var PRESETS = [
+      ["ホワイト","#FFFFFF"],["レッド","#F5222D"],["オレンジ","#FF8A00"],
+      ["ウルトラオレンジ","#FF6D00"],["イエロー","#FFD400"],["ライム","#AEEA00"],
+      ["グリーン","#22C55E"],["エメラルド","#00BFA6"],["ターコイズ","#00BCD4"],
+      ["ライトブルー","#33B5E5"],["ブルー","#2962FF"],["バイオレット","#8E24AA"],
+      ["ピンク","#FF5C8A"],["ローズ","#E91E63"],["マゼンタ","#FF2FB3"]
+    ];
+</script>
+    <script>
+    "use strict";
+    function $(id){ return document.getElementById(id); }
+    var lightEl = $("light"), dimEl = $("dim");
+    var VIVID = ["#F5222D","#FF8A00","#FFD400","#22C55E","#00BCD4","#2962FF","#8E24AA","#FF5C8A","#FF2FB3","#AEEA00","#00BFA6","#33B5E5"];
+
+    function luminance(hex){
+      var r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+      return 0.2126*r + 0.7152*g + 0.0722*b;
+    }
+    function norm(s){
+      return (s||"").replace(/[\s　・、。]/g,"").replace(/[ァ-ヶ]/g, function(c){
+        return String.fromCharCode(c.charCodeAt(0) - 0x60);
+      }).toLowerCase();
+    }
+
+    var state = {
+      hex: "#FF5C8A", mode: "steady", brightness: 100, speed: 5,
+      musicGain: 0, hue: 200, cyclePos: 12, label: "ピンク", sub: "プリセットカラー"
+    };
+
+    /* ---- 名前フラッシュ表示 ---- */
+    var flashTimer = null;
+    function flash(main, sub, hex){
+      var f = $("flashName");
+      $("flashNameMain").textContent = main || "";
+      $("flashNameSub").textContent = sub || "";
+      f.className = "show " + (luminance(hex) > 0.55 ? "onLight" : "onDark");
+      if (flashTimer) clearTimeout(flashTimer);
+      flashTimer = setTimeout(function(){ f.classList.remove("show"); }, 1700);
+    }
+
+    /* ---- 色をセット ---- */
+    function setColor(hex, label, sub, keepMode){
+      if (!keepMode && (state.mode === "music")) stopMusic();
+      if (!keepMode && state.mode !== "steady" && state.mode !== "music") setMode("steady");
+      if (!keepMode && state.mode === "music") setMode("steady");
+      state.hex = hex; state.label = label; state.sub = sub;
+      lightEl.style.backgroundColor = hex;
+      $("nowName").textContent = label;
+      $("nowSub").textContent = sub;
+      flash(label, sub, hex);
+      markSwatches(); markIdols();
+    }
+    function setIdolColor(idol){
+      setColor(idol.hex, idol.name, BRANDS[idol.brand] + " ・ " + idol.colorName);
+    }
+
+    /* ---- 描画ループ（点滅・レインボー・音楽） ---- */
+    function frame(t){
+      var alpha = 1;
+      if (state.mode === "slow") {
+        alpha = 0.12 + 0.88 * (0.5 + 0.5 * Math.sin(t / 650));
+      } else if (state.mode === "blink") {
+        var p = 1500 - state.speed * 130;
+        alpha = (t % p) < p / 2 ? 1 : 0.05;
+      } else if (state.mode === "strobe") {
+        var p2 = Math.max(90, 300 - state.speed * 22);
+        alpha = (t % p2) < p2 / 2 ? 1 : 0.02;
+      } else if (state.mode === "rainbow") {
+        state.hue = (state.hue + 0.8) % 360;
+        lightEl.style.backgroundColor = "hsl(" + state.hue + ",100%,58%)";
+      } else if (state.mode === "music") {
+        alpha = state.musicGain;
+      }
+      var eff = (state.brightness / 100) * alpha;
+      dimEl.style.opacity = String(Math.max(0, Math.min(1, 1 - eff)));
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    /* ---- モード切替 ---- */
+    function setMode(m){
+      if (state.mode === "music" && m !== "music") stopMusic();
+      state.mode = m;
+      if (m !== "rainbow" && m !== "music") lightEl.style.backgroundColor = state.hex;
+      var btns = $("modeBtns").querySelectorAll(".mode");
+      for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-mode") === m ? "true" : "false");
+    }
+    $("modeBtns").addEventListener("click", function(e){
+      var b = e.target.closest(".mode"); if (!b) return;
+      var m = b.getAttribute("data-mode");
+      if (m === "music") {
+        if (music.running) { stopMusic(); setMode("steady"); }
+        else { setMode("music"); startMusic(); }
+      } else setMode(m);
+      pokeUI();
+    });
+
+    /* ---- プリセット＆カスタム ---- */
+    var swWrap = $("swatches");
+    PRESETS.forEach(function(p, i){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "sw"; b.textContent = p[0];
+      b.style.backgroundColor = p[1]; b.setAttribute("data-hex", p[1]); b.setAttribute("aria-pressed", "false");
+      if (luminance(p[1]) > 0.6) { b.style.color = "#141414"; b.style.textShadow = "none"; }
+      b.addEventListener("click", function(){ state.cyclePos = i; setColor(p[1], p[0], "プリセットカラー"); pokeUI(); });
+      swWrap.appendChild(b);
+    });
+    function markSwatches(){
+      var sws = swWrap.querySelectorAll(".sw");
+      for (var i = 0; i < sws.length; i++) sws[i].setAttribute("aria-pressed", sws[i].getAttribute("data-hex").toLowerCase() === state.hex.toLowerCase() ? "true" : "false");
+    }
+    $("customColor").addEventListener("input", function(e){ setColor(e.target.value.toUpperCase(), "カスタムカラー", e.target.value.toUpperCase()); });
+
+    /* ---- 明るさ・速さ ---- */
+    $("bright").addEventListener("input", function(e){ state.brightness = +e.target.value; $("brightVal").textContent = state.brightness + "%"; });
+    $("speed").addEventListener("input", function(e){ state.speed = +e.target.value; $("speedVal").textContent = state.speed; });
+
+    /* ---- アイドル一覧 ---- */
+    var brandFilter = "all", idolQuery = "";
+    var chipsWrap = $("brandChips");
+    [["all","すべて"]].concat(Object.keys(BRANDS).map(function(k){ return [k, BRANDS[k]]; })).forEach(function(pair){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = pair[1];
+      b.setAttribute("aria-pressed", pair[0] === "all" ? "true" : "false");
+      b.setAttribute("data-brand", pair[0]);
+      b.addEventListener("click", function(){
+        brandFilter = pair[0];
+        var cs = chipsWrap.querySelectorAll(".chip");
+        for (var i = 0; i < cs.length; i++) cs[i].setAttribute("aria-pressed", cs[i].getAttribute("data-brand") === brandFilter ? "true" : "false");
+        renderIdols(); pokeUI();
+      });
+      chipsWrap.appendChild(b);
+    });
+    function idolMatches(idol){
+      if (brandFilter !== "all" && idol.brand !== brandFilter) return false;
+      if (!idolQuery) return true;
+      var q = idolQuery.trim(), nq = norm(q);
+      return idol.name.indexOf(q) >= 0 || idol.given.indexOf(q) >= 0 ||
+             idol.yomi.indexOf(nq) >= 0 || idol.givenYomi.indexOf(nq) >= 0;
+    }
+    function renderIdols(){
+      var wrap = $("idolList"); wrap.innerHTML = "";
+      var list = IDOL.filter(idolMatches);
+      if (!list.length) {
+        var d = document.createElement("div"); d.className = "empty-note";
+        d.textContent = "見つかりませんでした。名前の一部や読みでも探せます。";
+        wrap.appendChild(d); return;
+      }
+      list.forEach(function(idol){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "idol"; b.setAttribute("data-idx", idol.idx);
+        b.setAttribute("aria-pressed", "false");
+        var dot = document.createElement("span"); dot.className = "dot"; dot.style.backgroundColor = idol.hex;
+        var tx = document.createElement("span");
+        var n1 = document.createElement("span"); n1.className = "inm"; n1.textContent = idol.name;
+        var n2 = document.createElement("span"); n2.className = "icl"; n2.textContent = BRANDS[idol.brand] + " ・ " + idol.colorName;
+        tx.appendChild(n1); tx.appendChild(document.createElement("br")); tx.appendChild(n2);
+        b.appendChild(dot); b.appendChild(tx);
+        b.addEventListener("click", function(){ setIdolColor(idol); pokeUI(); });
+        wrap.appendChild(b);
+      });
+      markIdols();
+    }
+    function markIdols(){
+      var btns = $("idolList").querySelectorAll(".idol");
+      for (var i = 0; i < btns.length; i++) {
+        var idol = IDOL[+btns[i].getAttribute("data-idx")];
+        btns[i].setAttribute("aria-pressed", idol && idol.hex.toLowerCase() === state.hex.toLowerCase() && state.sub.indexOf(idol.name) >= 0 ? "true" : "false");
+      }
+    }
+    $("idolSearch").addEventListener("input", function(e){ idolQuery = e.target.value; renderIdols(); });
+    renderIdols();
+
+    /* ---- タブ ---- */
+    document.querySelectorAll(".tab").forEach(function(tab){
+      tab.addEventListener("click", function(){
+        document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected", t === tab ? "true" : "false"); });
+        document.querySelectorAll(".tabpage").forEach(function(p){ p.classList.toggle("active", p.id === "page-" + tab.getAttribute("data-tab")); });
+        pokeUI();
+      });
+    });
+
+    /* ---- タップ／スワイプで色切替 ---- */
+    function cycle(dir){
+      state.cyclePos = (state.cyclePos + dir + PRESETS.length) % PRESETS.length;
+      var p = PRESETS[state.cyclePos];
+      setColor(p[1], p[0], "プリセットカラー");
+    }
+    var touchX = null, touchY = null, touchT = 0, lastTouchEnd = 0;
+    document.addEventListener("touchstart", function(e){
+      if (e.target.closest("#panel") || e.target.closest("#showBtn")) return;
+      var t = e.changedTouches[0]; touchX = t.clientX; touchY = t.clientY; touchT = Date.now();
+    }, { passive: true });
+    document.addEventListener("touchend", function(e){
+      if (touchX === null) return;
+      if (e.target.closest("#panel") || e.target.closest("#showBtn")) { touchX = null; return; }
+      var t = e.changedTouches[0], dx = t.clientX - touchX, dy = t.clientY - touchY;
+      touchX = null; lastTouchEnd = Date.now();
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) cycle(dx < 0 ? 1 : -1);
+      else if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && Date.now() - touchT < 400) cycle(1);
+    }, { passive: true });
+    document.addEventListener("click", function(e){
+      if (Date.now() - lastTouchEnd < 600) return;
+      if (e.target.closest("#panel") || e.target.closest("#showBtn") || e.target.closest("button")) return;
+      if (window.getSelection && String(window.getSelection())) return;
+      cycle(1);
+    });
+    document.addEventListener("keydown", function(e){
+      if (e.target.tagName === "INPUT") return;
+      if (e.key === "ArrowRight") cycle(1);
+      if (e.key === "ArrowLeft") cycle(-1);
+    });
+
+    /* ---- パネルの自動非表示 ---- */
+    var hideTimer = null;
+    function pokeUI(){
+      document.body.classList.remove("ui-hidden");
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(function(){ document.body.classList.add("ui-hidden"); }, 6000);
+    }
+    document.addEventListener("pointerdown", pokeUI, true);
+    $("hideBtn").addEventListener("click", function(){ document.body.classList.add("ui-hidden"); });
+    $("showBtn").addEventListener("click", function(){ pokeUI(); });
+    pokeUI();
+
+    /* ---- 全画面・画面ON維持 ---- */
+    $("fsBtn").addEventListener("click", function(){
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+    });
+    var wakeLock = null, wakeWanted = false;
+    function applyWake(){
+      if (!("wakeLock" in navigator)) { $("wakeBtn").textContent = "画面ON維持（非対応）"; $("wakeBtn").disabled = true; return; }
+      if (wakeWanted) {
+        navigator.wakeLock.request("screen").then(function(wl){
+          wakeLock = wl;
+          wl.addEventListener("release", function(){ wakeLock = null; });
+        }).catch(function(){});
+      } else if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    }
+    $("wakeBtn").addEventListener("click", function(){
+      wakeWanted = !wakeWanted;
+      $("wakeBtn").setAttribute("aria-pressed", wakeWanted ? "true" : "false");
+      applyWake(); pokeUI();
+    });
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden && wakeWanted) applyWake(); });
+    if (!("wakeLock" in navigator)) { $("wakeBtn").textContent = "画面ON維持（非対応）"; $("wakeBtn").disabled = true; }
+
+    /* ---- 振って色変更 ---- */
+    var shakeOn = false, lastShake = 0, lastAcc = null;
+    $("shakeBtn").addEventListener("click", function(){
+      var btn = $("shakeBtn");
+      function enable(){
+        shakeOn = !shakeOn;
+        btn.setAttribute("aria-pressed", shakeOn ? "true" : "false");
+        btn.textContent = "振って色変更：" + (shakeOn ? "ON" : "OFF");
+      }
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        DeviceMotionEvent.requestPermission().then(function(r){ if (r === "granted") enable(); }).catch(function(){});
+      } else enable();
+      pokeUI();
+    });
+    window.addEventListener("devicemotion", function(e){
+      if (!shakeOn || !e.accelerationIncludingGravity) return;
+      var a = e.accelerationIncludingGravity;
+      var mag = Math.abs(a.x || 0) + Math.abs(a.y || 0) + Math.abs(a.z || 0);
+      if (lastAcc !== null && Math.abs(mag - lastAcc) > 26 && Date.now() - lastShake > 700) {
+        lastShake = Date.now(); cycle(1);
+      }
+      lastAcc = mag;
+    });
+
+    /* ============ 音声認識でアイドル照合 ============ */
+    function surnameYomi(idol){
+      if (!idol.surname) return "";
+      return idol.yomi.slice(0, idol.yomi.length - idol.givenYomi.length);
+    }
+    function matchIdols(text){
+      var n = norm(text);
+      if (!n) return [];
+      var tiers = [[], [], []];
+      IDOL.forEach(function(idol){
+        if (n.indexOf(norm(idol.name)) >= 0 || n.indexOf(idol.yomi) >= 0) tiers[0].push(idol);
+        else if (idol.surname && (n.indexOf(norm(idol.surname)) >= 0 || (surnameYomi(idol) && n.indexOf(surnameYomi(idol)) >= 0))) tiers[1].push(idol);
+        else if (n.indexOf(norm(idol.given)) >= 0 || (idol.givenYomi.length >= 2 && n.indexOf(idol.givenYomi) >= 0)) tiers[2].push(idol);
+      });
+      for (var i = 0; i < tiers.length; i++) if (tiers[i].length) return tiers[i];
+      return [];
+    }
+    function showCandidates(list){
+      var box = $("candidates"), wrap = $("candList");
+      wrap.innerHTML = "";
+      list.forEach(function(idol){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "chip";
+        b.textContent = idol.name + "（" + BRANDS[idol.brand] + "）";
+        b.addEventListener("click", function(){ box.classList.remove("show"); setIdolColor(idol); pokeUI(); });
+        wrap.appendChild(b);
+      });
+      box.classList.add("show");
+    }
+    function hideCandidates(){ $("candidates").classList.remove("show"); }
+
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var recog = null, voiceOn = false;
+    var voiceBtn = $("voiceBtn"), voiceStatus = $("voiceStatus");
+    if (!SR) {
+      voiceBtn.disabled = true;
+      voiceBtn.textContent = "🎤 音声認識はこのブラウザで使えません";
+      voiceStatus.textContent = "Chrome / Safari など音声認識対応のブラウザで開くと、名前を言って選べます。他の機能はそのまま使えます。";
+    } else {
+      recog = new SR();
+      recog.lang = "ja-JP"; recog.continuous = true; recog.interimResults = true;
+      recog.onresult = function(ev){
+        var interim = "", finalText = "";
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) finalText += ev.results[i][0].transcript;
+          else interim += ev.results[i][0].transcript;
+        }
+        if (interim) voiceStatus.innerHTML = "聞き取り中：<span class='heard'></span>";
+        if (interim) voiceStatus.querySelector(".heard").textContent = interim;
+        if (finalText) {
+          var found = matchIdols(finalText);
+          if (found.length === 1) {
+            hideCandidates();
+            voiceStatus.innerHTML = "「<span class='heard'></span>」→ " + found[0].name + "（" + found[0].colorName + "）にしました";
+            voiceStatus.querySelector(".heard").textContent = finalText;
+            setIdolColor(found[0]);
+          } else if (found.length > 1) {
+            voiceStatus.innerHTML = "「<span class='heard'></span>」→ 候補が " + found.length + " 人います。下から選んでください";
+            voiceStatus.querySelector(".heard").textContent = finalText;
+            showCandidates(found);
+          } else {
+            voiceStatus.innerHTML = "「<span class='heard'></span>」に一致するアイドルが見つかりませんでした。フルネームで言うと確実です";
+            voiceStatus.querySelector(".heard").textContent = finalText;
+          }
+        }
+        pokeUI();
+      };
+      recog.onerror = function(ev){
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+          voiceOn = false; voiceBtn.classList.remove("on"); voiceBtn.textContent = "🎤 音声で選ぶ（名前を言ってください）";
+          voiceStatus.textContent = "マイクの使用が許可されませんでした。ブラウザの設定でマイクを許可すると使えます。他の機能はそのまま使えます。";
+        } else if (ev.error === "no-speech") {
+          voiceStatus.textContent = "声が聞き取れませんでした。もう一度お話しください。";
+        }
+      };
+      recog.onend = function(){ if (voiceOn) { try { recog.start(); } catch (e) {} } };
+      voiceBtn.addEventListener("click", function(){
+        if (voiceOn) {
+          voiceOn = false; voiceBtn.classList.remove("on");
+          voiceBtn.textContent = "🎤 音声で選ぶ（名前を言ってください）";
+          try { recog.stop(); } catch (e) {}
+          voiceStatus.textContent = "音声認識を止めました。";
+        } else {
+          voiceOn = true; voiceBtn.classList.add("on");
+          voiceBtn.textContent = "⏹ 聞き取り中…（タップで停止）";
+          voiceStatus.textContent = "アイドルの名前を言ってください。例：「島村卯月」「しぶやりん」「翼」";
+          hideCandidates();
+          try { recog.start(); } catch (e) {}
+        }
+        pokeUI();
+      });
+    }
+
+    /* ============ マイク：音楽に反応 ============ */
+    var music = { running: false, ctx: null, analyser: null, stream: null, raf: 0, lastBeat: 0, beatCount: 0, history: [], spike: 0 };
+    var musicStatus = $("musicStatus"), musicBtn = $("musicBtn"), levelBar = $("levelBar");
+    function startMusic(){
+      if (music.running) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        musicStatus.textContent = "このブラウザではマイク入力（getUserMedia）が使えません。他の機能はそのまま使えます。";
+        setMode("steady"); return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+      .then(function(stream){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        var ctx = new AC();
+        var src = ctx.createMediaStreamSource(stream);
+        var an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.55;
+        src.connect(an);
+        music.ctx = ctx; music.stream = stream; music.analyser = an; music.running = true;
+        music.history = []; music.spike = 0; music.lastBeat = 0; music.beatCount = 0;
+        musicBtn.classList.add("on"); musicBtn.textContent = "⏹ 反応を止める";
+        musicStatus.textContent = "音楽に反応しています。ビートで色が変わり、音量で明るさが変わります。";
+        var freq = new Uint8Array(an.frequencyBinCount);
+        function loop(){
+          if (!music.running) return;
+          an.getByteFrequencyData(freq);
+          var binHz = ctx.sampleRate / an.fftSize;
+          var bassEnd = Math.max(2, Math.round(250 / binHz));
+          var bass = 0, i;
+          for (i = 1; i <= bassEnd; i++) bass += freq[i];
+          bass = bass / bassEnd / 255;
+          var total = 0;
+          for (i = 0; i < freq.length; i++) total += freq[i];
+          var level = total / freq.length / 255;
+          music.history.push(bass);
+          if (music.history.length > 43) music.history.shift();
+          var avg = music.history.reduce(function(a, b){ return a + b; }, 0) / music.history.length;
+          var now = performance.now();
+          if (bass > Math.max(0.22, avg * 1.28) && now - music.lastBeat > 220) {
+            music.lastBeat = now; music.spike = 1; music.beatCount++;
+            var hex = VIVID[music.beatCount % VIVID.length];
+            state.hex = hex; lightEl.style.backgroundColor = hex;
+            $("nowName").textContent = "音楽に反応中";
+            $("nowSub").textContent = "ビート " + music.beatCount + " 回";
+          }
+          music.spike *= 0.88;
+          state.musicGain = Math.max(0.06, Math.min(1, 0.22 + level * 1.5 + music.spike * 0.55));
+          levelBar.style.width = Math.round(Math.min(1, level * 2.2) * 100) + "%";
+          music.raf = requestAnimationFrame(loop);
+        }
+        loop();
+      })
+      .catch(function(err){
+        setMode("steady");
+        if (err && err.name === "NotAllowedError") musicStatus.textContent = "マイクの使用が許可されませんでした。ブラウザの設定でマイクを許可すると使えます。他の機能はそのまま使えます。";
+        else musicStatus.textContent = "マイクを開始できませんでした（" + (err && err.name ? err.name : "不明なエラー") + "）。他の機能はそのまま使えます。";
+      });
+    }
+    function stopMusic(){
+      if (!music.running) return;
+      music.running = false;
+      cancelAnimationFrame(music.raf);
+      if (music.stream) music.stream.getTracks().forEach(function(t){ t.stop(); });
+      if (music.ctx) music.ctx.close().catch(function(){});
+      music.ctx = null; music.stream = null; music.analyser = null;
+      state.musicGain = 0; levelBar.style.width = "0%";
+      musicBtn.classList.remove("on"); musicBtn.textContent = "🎵 マイクで音楽に反応する";
+      musicStatus.textContent = "音楽への反応を止めました。";
+      lightEl.style.backgroundColor = state.hex;
+    }
+    musicBtn.addEventListener("click", function(){
+      if (music.running) { stopMusic(); setMode("steady"); }
+      else { setMode("music"); startMusic(); }
+      pokeUI();
+    });
+
+    /* 初期表示 */
+    setColor("#FF8FBF", "島村卯月", "シンデレラガールズ ・ ピンク");
+    state.cyclePos = 12;
+    setTimeout(function(){ $("hintTop").style.opacity = "0"; }, 5000);
+    </script>
+  </body>
+</html>
