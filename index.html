@@ -119,6 +119,12 @@
       .idol .dot { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); }
       .idol .inm { font-weight: 700; font-size: .92rem; line-height: 1.2; }
       .idol .icl { font-size: .7rem; color: #bdbdc6; }
+      .idol .own {
+        display: inline-block; margin-left: .4rem; padding: .08rem .45rem;
+        font-size: .64rem; font-weight: 800; border-radius: 999px; line-height: 1.35;
+        background: #ffd34d; color: #141419; vertical-align: .14em; white-space: nowrap;
+      }
+      .idol .own.def { background: #ff9d5c; }
       .idol[aria-pressed="true"] { border-color: #fff; background: rgba(255,255,255,.16); }
       .empty-note { color: #a9a9b5; font-size: .88rem; padding: .6rem 0; }
 
@@ -217,13 +223,17 @@
         <div class="sec-label">ユニットカラー（ブランドで絞り込む）</div>
         <div class="chips" id="unitBrandChips"></div>
         <div class="colorcards" id="unitList" style="margin-top:.55rem"></div>
+        <div class="sec-label">所持ペンライトで絞り込む</div>
+        <div class="chips">
+          <button class="chip" id="ownedOnlyChip" type="button" aria-pressed="false">持っているアイドルだけ表示</button>
+        </div>
         <div class="sec-label">ブランドで絞り込む</div>
         <div class="chips" id="brandChips"></div>
         <div class="sec-label">名前で探す</div>
         <input type="search" id="idolSearch" placeholder="例：卯月、志希、早見沙織、イルミネーションスターズ…" aria-label="アイドル名・声優名・ユニット名で検索" />
         <div id="idolList"></div>
         <div id="unitJump" style="display:none;margin-top:.55rem"></div>
-        <p class="warn">アイドルを選ぶと、そのアイドルのイメージカラーで画面が光ります。名前・読みのほか、声優（CV）名や所属ユニット名でも探せます。ブランドカラー・属性カラー・ユニットカラーも選べます。色はアイマスDB（公式サイト・アソビライト等の公式情報に基づくカラーコード）を参照しています。</p>
+        <p class="warn">アイドルを選ぶと、そのアイドルのイメージカラーで画面が光ります。名前・読みのほか、声優（CV）名や所属ユニット名でも探せます。ブランドカラー・属性カラー・ユニットカラーも選べます。名前の横の「所持」バッジは、実際に公式コンサートライトを持っているアイドルです（「所持（不調あり）」は不調の個体があるもの）。色はアイマスDB（公式サイト・アソビライト等の公式情報に基づくカラーコード）を参照しています。</p>
       </div>
 
       <!-- モード・音声 -->
@@ -616,10 +626,27 @@
       ["gk","雨夜燕","燕","あまやつばめ","つばめ","#7b68ee","青","天音ゆかり","あまねゆかり","",""],
       ["gk","姫崎莉波","莉波","ひめさきりなみ","りなみ","#f6adc6","薄ピンク","薄井友里","うすいゆり","",""]
     ];
+    /* 公式コンサートライトを実際に所持しているシンデレラガールズのアイドル（和田さんの所持リストより、95名） */
+    var OWNED_CG = [
+      "島村卯月","中野有香","椎名法子","三村かな子","小日向美穂","緒方智絵里","五十嵐響子","関裕美","棟方愛海","藤本里奈",
+      "遊佐こずえ","一ノ瀬志希","前川みく","宮本フレデリカ","小早川紗枝","西園寺琴歌","双葉杏","道明寺歌鈴","輿水幸子","安部菜々",
+      "古賀小春","佐久間まゆ","白菊ほたる","早坂美玲","乙倉悠貴","辻野あかり","黒埼ちとせ","白雪千夜","渋谷凛","川島瑞樹",
+      "神谷奈緒","上条春菜","荒木比奈","多田李衣菜","佐々木千枝","三船美優","藤原肇","新田美波","橘ありす","鷺沢文香",
+      "八神マキノ","浅利七海","松永涼","神崎蘭子","北条加蓮","佐城雪美","白坂小梅","塩見周子","脇山珠美","速水奏",
+      "大石泉","森久保乃々","アナスタシア","大和亜季","結城晴","二宮飛鳥","桐生つかさ","望月聖","鷹富士茄子","砂塚あきら",
+      "久川颯","本田未央","高森藍子","龍崎薫","木村夏樹","赤城みりあ","大槻唯","姫川友紀","喜多見柚","上田鈴帆",
+      "及川雫","小関麗奈","星輝子","片桐早苗","堀裕子","的場梨沙","依田芳乃","相葉夕美","城ヶ崎美嘉","城ヶ崎莉嘉",
+      "日野茜","諸星きらり","十時愛梨","ナターリア","向井拓海","市原仁奈","喜多日菜子","難波笑美","浜口あやめ","村上巴",
+      "佐藤心","南条光","イヴ・サンタクロース","夢見りあむ","久川凪"
+    ];
+    /* 所持しているが「不調」の個体があるアイドル */
+    var DEFECT_CG = ["多田李衣菜","新田美波"];
     IDOLS.forEach(function(r, i){
       r.push({
         brand: r[0], name: r[1], given: r[2], yomi: r[3], givenYomi: r[4], hex: r[5], colorName: r[6],
         cv: r[7], cvYomi: r[8], unit: r[9], attr: r[10],
+        owned: r[0] === "cg" && OWNED_CG.indexOf(r[1]) >= 0,
+        defect: r[0] === "cg" && DEFECT_CG.indexOf(r[1]) >= 0,
         surname: (r[2] === r[1]) ? "" : r[1].slice(0, r[1].length - r[2].length),
         idx: i
       });
@@ -830,7 +857,12 @@
     $("speed").addEventListener("input", function(e){ state.speed = +e.target.value; $("speedVal").textContent = state.speed; });
 
     /* ---- アイドル一覧 ---- */
-    var brandFilter = "all", idolQuery = "";
+    var brandFilter = "all", idolQuery = "", ownedOnly = false;
+    $("ownedOnlyChip").addEventListener("click", function(){
+      ownedOnly = !ownedOnly;
+      this.setAttribute("aria-pressed", ownedOnly ? "true" : "false");
+      renderIdols(); pokeUI();
+    });
     var chipsWrap = $("brandChips");
     [["all","すべて"]].concat(Object.keys(BRANDS).map(function(k){ return [k, BRANDS[k]]; })).forEach(function(pair){
       var b = document.createElement("button");
@@ -847,6 +879,7 @@
     });
     function idolMatches(idol){
       if (brandFilter !== "all" && idol.brand !== brandFilter) return false;
+      if (ownedOnly && !idol.owned) return false;
       if (!idolQuery) return true;
       var q = idolQuery.trim(), nq = norm(q);
       return idol.name.indexOf(q) >= 0 || idol.given.indexOf(q) >= 0 ||
@@ -858,10 +891,13 @@
       var wrap = $("idolList"); wrap.innerHTML = "";
       var list = IDOL.filter(idolMatches);
       var totalCount = list.length;
-      if (totalCount > 80) list = list.slice(0, 80);
+      var cap = ownedOnly ? 200 : 80;
+      if (totalCount > cap) list = list.slice(0, cap);
       if (!list.length) {
         var d = document.createElement("div"); d.className = "empty-note";
-        d.textContent = "見つかりませんでした。名前の一部や読みでも探せます。";
+        d.textContent = ownedOnly
+          ? "所持しているアイドルが見つかりませんでした。ブランドや検索の条件を変えてみてください。"
+          : "見つかりませんでした。名前の一部や読みでも探せます。";
         wrap.appendChild(d); return;
       }
       list.forEach(function(idol){
@@ -871,6 +907,12 @@
         var dot = document.createElement("span"); dot.className = "dot"; dot.style.backgroundColor = idol.hex;
         var tx = document.createElement("span");
         var n1 = document.createElement("span"); n1.className = "inm"; n1.textContent = idol.name;
+        if (idol.owned) {
+          var bd = document.createElement("span");
+          bd.className = "own" + (idol.defect ? " def" : "");
+          bd.textContent = idol.defect ? "所持（不調あり）" : "所持";
+          n1.appendChild(bd);
+        }
         var n2 = document.createElement("span"); n2.className = "icl"; n2.textContent = BRANDS[idol.brand] + " ・ " + idol.colorName + (idol.cv ? " ・ CV：" + idol.cv : "") + (idol.unit ? " ・ " + idol.unit : "");
         tx.appendChild(n1); tx.appendChild(document.createElement("br")); tx.appendChild(n2);
         b.appendChild(dot); b.appendChild(tx);
