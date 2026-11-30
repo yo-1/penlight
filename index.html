@@ -178,16 +178,60 @@
       /* ---- 楽曲リスト ---- */
       .songgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .45rem; }
       .songgrid .idol .inm { font-size: .95rem; }
+      .series-badge {
+        display: inline-block; margin-left: .4rem; padding: .08rem .45rem;
+        font-size: .64rem; font-weight: 800; border-radius: 999px; line-height: 1.35;
+        background: #fff; color: #141419; vertical-align: .14em; white-space: nowrap;
+      }
+
+      /* ---- アイマス全体曲：全ブランドカラーの短冊表示 ---- */
+      #seriesStrip {
+        position: fixed; inset: 0; display: none;
+      }
+      #seriesStrip.show { display: flex; }
+      #seriesStrip .sstrip {
+        flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center;
+        overflow: hidden;
+      }
+      #seriesStrip .slabel {
+        writing-mode: vertical-rl; text-orientation: mixed;
+        font-weight: 800; letter-spacing: .14em; line-height: 1.25;
+        font-size: clamp(.92rem, 4.4vw, 1.35rem);
+        color: #fff; background: rgba(0,0,0,.24);
+        text-shadow: 0 1px 6px rgba(0,0,0,.45);
+        padding: .8rem .32rem; border-radius: 999px;
+        max-height: 86%; white-space: nowrap; overflow: hidden;
+      }
+
+      /* ---- 点灯画面中央のロゴ風ラベル ---- */
+      #centerLabel {
+        position: fixed; inset: 0; display: none;
+        align-items: center; justify-content: center; text-align: center;
+        pointer-events: none; padding: 1.2rem;
+      }
+      #centerLabel.show { display: flex; }
+      #centerLabelText {
+        font-weight: 800; line-height: 1.2; letter-spacing: .1em;
+        font-size: clamp(1.9rem, 9.5vw, 4.4rem);
+        color: rgba(255,255,255,.94);
+        text-shadow: 0 2px 22px rgba(0,0,0,.5), 0 0 4px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.6);
+        overflow-wrap: anywhere;
+      }
+      #centerLabel.kind-brand #centerLabelText { letter-spacing: .16em; text-transform: uppercase; }
+      #centerLabel.kind-unit #centerLabelText { letter-spacing: .13em; }
     </style>
   </head>
   <body>
     <div id="light" aria-hidden="true"></div>
+    <div id="seriesStrip" aria-hidden="true"></div>
     <div id="dim" aria-hidden="true"></div>
 
     <div id="flashName" class="onDark" aria-live="polite">
       <div class="fname" id="flashNameMain"></div>
       <div class="fcolor" id="flashNameSub"></div>
     </div>
+
+    <div id="centerLabel" aria-hidden="true"><span id="centerLabelText"></span></div>
 
     <div class="hint-top" id="hintTop">画面タップで次の色 ・ 左右スワイプでも切替</div>
 
@@ -262,7 +306,7 @@
         <div class="sec-label">ブランドで絞り込む</div>
         <div class="chips" id="songBrandChips"></div>
         <div id="songList"></div>
-        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（無いユニットはセンターのアイドルの色）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示されます。</p>
+        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（無いユニットはセンターのアイドルの色）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
       </div>
 
       <!-- モード・音声 -->
@@ -735,17 +779,21 @@
        1曲 = [ブランドキー, 曲名, 読み(ひらがな), 色ターゲット]
        色ターゲットの記法:
          "brand"            … そのブランドのブランドカラー
+         "series"           … アイマス全体曲（全6ブランドのブランドカラーを短冊状に表示）
          "idol:名前"        … そのアイドルの色（ソロ曲／センター指定にも使う）
          "attr:属性名"      … 属性カラー（例 attr:Princess）
          "unit:ユニット名"  … ユニットカラー（定義済みユニットのみ）
          "unit:ユニット名>センター名" … ユニットカラーが無い場合、センターのアイドルの色
        曲を増やすときは、この配列に1行足すだけでよい。 */
     var SONGS = [
+      /* アイマス全体曲（シリーズ全体曲） */
+      ["series","なんどでも笑おう","なんどでもわらおう","series"],
+      ["series","アイ MUST GO!","あいますとごー","series"],
+      ["series","THE IDOLM@STER","ざあいどるますたー","series"],
+      ["series","M@STERPIECE","ますたーぴーす","series"],
       /* 765PRO ALLSTARS */
       ["765","READY!!","れでぃ","brand"],
       ["765","CHANGE!!!!","ちぇんじ","brand"],
-      ["765","THE IDOLM@STER","ざあいどるますたー","brand"],
-      ["765","M@STERPIECE","ますたーぴーす","brand"],
       ["765","GO MY WAY!!","ごーまいうぇい","brand"],
       ["765","自分REST@RT","じぶんりすたーと","brand"],
       ["765","キラメキラリ","きらめきらり","idol:高槻やよい"],
@@ -855,7 +903,7 @@
     var state = {
       hex: "#FF5C8A", mode: "steady", brightness: 100, speed: 5,
       musicGain: 0, hue: 200, cyclePos: 12, label: "ピンク", sub: "プリセットカラー",
-      brandBase: false, baseHue: 330
+      brandBase: false, baseHue: 330, isSeries: false
     };
 
     /* ---- 名前フラッシュ表示 ---- */
@@ -869,11 +917,21 @@
       flashTimer = setTimeout(function(){ f.classList.remove("show"); }, 1700);
     }
 
+    /* ---- 点灯画面中央のロゴ風ラベル ---- */
+    function setCenterLabel(text, kind){
+      var box = $("centerLabel"), tx = $("centerLabelText");
+      if (!text) { box.className = ""; box.classList.remove("show"); tx.textContent = ""; return; }
+      tx.textContent = text;
+      box.className = "show" + (kind ? " kind-" + kind : "");
+    }
+
     /* ---- 色をセット ---- */
-    function setColor(hex, label, sub, keepMode, brandBase){
+    function setColor(hex, label, sub, keepMode, brandBase, center){
       if (!keepMode && (state.mode === "music")) stopMusic();
       if (!keepMode && state.mode !== "steady" && state.mode !== "music") setMode("steady");
       if (!keepMode && state.mode === "music") setMode("steady");
+      state.isSeries = false;
+      $("seriesStrip").classList.remove("show");
       state.brandBase = !!brandBase;
       if (brandBase) state.baseHue = hexHue(hex);
       state.hex = hex; state.label = label; state.sub = sub;
@@ -882,7 +940,31 @@
       $("nowSub").textContent = sub;
       var tag = $("sourceTag");
       if (tag) tag.textContent = sub ? (label + " ― " + sub) : label;
-      flash(label, sub, hex);
+      if (center && center.text) {
+        setCenterLabel(center.text, center.kind);
+        $("flashName").classList.remove("show");
+      } else {
+        setCenterLabel(null);
+        flash(label, sub, hex);
+      }
+      markSwatches(); markIdols();
+      if (typeof markSongs === "function") markSongs();
+    }
+    /* ---- アイマス全体曲：全ブランドカラーを短冊状に点灯 ---- */
+    function setSeriesColor(title){
+      if (state.mode === "music") stopMusic();
+      if (state.mode !== "steady" && state.mode !== "music") setMode("steady");
+      if (state.mode === "music") setMode("steady");
+      state.isSeries = true;
+      state.brandBase = false;
+      state.hex = "#FF74B8"; state.label = title; state.sub = "アイマス全体曲";
+      $("seriesStrip").classList.add("show");
+      setCenterLabel(null);
+      $("flashName").classList.remove("show");
+      $("nowName").textContent = title;
+      $("nowSub").textContent = "アイマス全体曲";
+      var tag = $("sourceTag");
+      if (tag) tag.textContent = title + " ― アイマス全体曲";
       markSwatches(); markIdols();
       if (typeof markSongs === "function") markSongs();
     }
@@ -898,19 +980,31 @@
       return h;
     }
     function setIdolColor(idol){
-      setColor(idol.hex, idol.name, BRANDS[idol.brand] + " ・ " + idol.colorName + (idol.cv ? " ・ CV：" + idol.cv : ""));
+      setColor(idol.hex, idol.name, BRANDS[idol.brand] + " ・ " + idol.colorName + (idol.cv ? " ・ CV：" + idol.cv : ""), false, false, { text: idol.name, kind: "idol" });
       updateUnitJump(idol);
     }
     var BRANDC = BRAND_COLORS.map(function(b){ return { key: b[0], label: b[1], hex: b[2], colorName: b[3], aliases: b[4] }; });
+    /* 全体曲の短冊：全6ブランドの帯をブランドカラーで作る（ラベルはロゴ風タイポグラフィ） */
+    var SERIES_LABELS = { "765": "765PRO ALLSTARS", "cg": "シンデレラガールズ", "ml": "ミリオンライブ！", "sm": "SideM", "sc": "シャイニーカラーズ", "gk": "学園アイドルマスター" };
+    (function(){
+      var strip = $("seriesStrip");
+      BRANDC.forEach(function(b){
+        var d = document.createElement("div");
+        d.className = "sstrip"; d.style.backgroundColor = b.hex;
+        var s = document.createElement("span");
+        s.className = "slabel"; s.textContent = SERIES_LABELS[b.key] || b.label;
+        d.appendChild(s); strip.appendChild(d);
+      });
+    })();
     var ATTRC = ATTRIBUTES.map(function(a){ return { brand: a[0], key: a[1], label: a[2], hex: a[3], colorName: a[4], aliases: a[5] }; });
     var UNITC = UNITS.map(function(u){ return { brand: u[0], name: u[1], hex: u[2], colorName: u[3], aliases: u[4] }; });
     function findUnit(brand, unitName){
       for (var i = 0; i < UNITC.length; i++) if (UNITC[i].brand === brand && UNITC[i].name === unitName) return UNITC[i];
       return null;
     }
-    function setBrandColor(b){ setColor(b.hex, b.label, "ブランドカラー ・ " + b.colorName, false, true); }
-    function setAttrColor(a){ setColor(a.hex, a.label, BRANDS[a.brand] + " ・ 属性カラー ・ " + a.colorName, false, true); }
-    function setUnitColor(u){ setColor(u.hex, u.name, BRANDS[u.brand] + " ・ ユニットカラー ・ " + u.colorName, false, true); }
+    function setBrandColor(b){ setColor(b.hex, b.label, "ブランドカラー ・ " + b.colorName, false, true, { text: b.label, kind: "brand" }); }
+    function setAttrColor(a){ setColor(a.hex, a.label, BRANDS[a.brand] + " ・ 属性カラー ・ " + a.colorName, false, true, { text: a.label, kind: "attr" }); }
+    function setUnitColor(u){ setColor(u.hex, u.name, BRANDS[u.brand] + " ・ ユニットカラー ・ " + u.colorName, false, true, { text: u.name, kind: "unit" }); }
     function updateUnitJump(idol){
       var box = $("unitJump"); if (!box) return;
       box.innerHTML = "";
@@ -1471,38 +1565,41 @@
     /* 色ターゲットを実際の色と「なぜその色か」に解決する */
     function resolveSong(song){
       var t = song.target;
-      if (t === "brand") {
+      if (t === "series") {
+        return { isSeries: true, hex: "#FF74B8", colorName: "全ブランドカラー", reason: "アイマス全体曲", center: null };
+      } else if (t === "brand") {
         var b = findBrandColor(song.brand);
-        if (b) return { hex: b.hex, colorName: b.colorName, reason: BRANDS[song.brand] + " ブランドカラー" };
+        if (b) return { hex: b.hex, colorName: b.colorName, reason: BRANDS[song.brand] + " ブランドカラー", center: { text: b.label, kind: "brand" } };
       } else if (t.indexOf("idol:") === 0) {
         var idol = findIdolByName(t.slice(5));
-        if (idol) return { hex: idol.hex, colorName: idol.colorName, reason: idol.name + "の色" };
+        if (idol) return { hex: idol.hex, colorName: idol.colorName, reason: idol.name + "の色", center: { text: idol.name, kind: "idol" } };
       } else if (t.indexOf("attr:") === 0) {
         var a = findAttrColor(song.brand, t.slice(5));
-        if (a) return { hex: a.hex, colorName: a.colorName, reason: a.label + " 属性カラー" };
+        if (a) return { hex: a.hex, colorName: a.colorName, reason: a.label + " 属性カラー", center: { text: a.label, kind: "attr" } };
       } else if (t.indexOf("unit:") === 0) {
         var rest = t.slice(5), unitName = rest, centerName = "";
         var gt = rest.indexOf(">");
         if (gt >= 0) { unitName = rest.slice(0, gt); centerName = rest.slice(gt + 1); }
         var u = findUnitColor(song.brand, unitName);
-        if (u) return { hex: u.hex, colorName: u.colorName, reason: unitName + " ユニットカラー" };
+        if (u) return { hex: u.hex, colorName: u.colorName, reason: unitName + " ユニットカラー", center: { text: unitName, kind: "unit" } };
         if (centerName) {
           var c = findIdolByName(centerName);
-          if (c) return { hex: c.hex, colorName: c.colorName, reason: unitName + " センター " + c.name + "の色" };
+          if (c) return { hex: c.hex, colorName: c.colorName, reason: unitName + " センター " + c.name + "の色", center: { text: c.name, kind: "idol" } };
         }
       }
       var fb = findBrandColor(song.brand);
-      return { hex: fb ? fb.hex : "#FF5C8A", colorName: fb ? fb.colorName : "", reason: BRANDS[song.brand] + " ブランドカラー" };
+      return { hex: fb ? fb.hex : "#FF5C8A", colorName: fb ? fb.colorName : "", reason: BRANDS[song.brand] + " ブランドカラー", center: fb ? { text: fb.label, kind: "brand" } : null };
     }
     function applySong(song){
       var r = resolveSong(song);
-      setColor(r.hex, song.title, r.reason + " ・ " + r.colorName);
+      if (r.isSeries) { setSeriesColor(song.title); return; }
+      setColor(r.hex, song.title, r.reason + " ・ " + r.colorName, false, false, r.center);
     }
 
     var songBrandFilter = "all", songQuery = "";
     (function(){
       var chipsW = $("songBrandChips");
-      [["all","すべて"]].concat(Object.keys(BRANDS).map(function(k){ return [k, BRANDS[k]]; })).forEach(function(pair){
+      [["all","すべて"],["series","全体曲"]].concat(Object.keys(BRANDS).map(function(k){ return [k, BRANDS[k]]; })).forEach(function(pair){
         var b = document.createElement("button");
         b.type = "button"; b.className = "chip"; b.textContent = pair[1];
         b.setAttribute("aria-pressed", pair[0] === "all" ? "true" : "false");
@@ -1523,7 +1620,8 @@
       });
     })();
     function songMatches(song){
-      if (songBrandFilter !== "all" && song.brand !== songBrandFilter) return false;
+      if (songBrandFilter === "series") { if (song.target !== "series") return false; }
+      else if (songBrandFilter !== "all" && song.brand !== songBrandFilter) return false;
       if (!songQuery) return true;
       var q = songQuery.trim(), nq = norm(q);
       if (!nq) return true;
@@ -1533,12 +1631,16 @@
       var wrap = $("songList"); if (!wrap) return;
       wrap.innerHTML = "";
       var any = false;
-      Object.keys(BRANDS).forEach(function(bk){
-        var list = SONGC.filter(function(s){ return s.brand === bk && songMatches(s); });
+      ["series"].concat(Object.keys(BRANDS)).forEach(function(bk){
+        var list = SONGC.filter(function(s){
+          if (songBrandFilter === "series") return s.target === "series" && songMatches(s);
+          return s.brand === bk && songMatches(s);
+        });
+        if (bk === "series" && songBrandFilter !== "all" && songBrandFilter !== "series") list = [];
         if (!list.length) return;
         any = true;
         var lab = document.createElement("div"); lab.className = "sec-label";
-        lab.textContent = BRANDS[bk] + "（" + list.length + "曲）";
+        lab.textContent = (bk === "series" ? "アイマス全体曲" : BRANDS[bk]) + "（" + list.length + "曲）";
         wrap.appendChild(lab);
         var grid = document.createElement("div"); grid.className = "songgrid";
         list.forEach(function(song){
@@ -1546,10 +1648,17 @@
           var b = document.createElement("button");
           b.type = "button"; b.className = "idol song"; b.setAttribute("aria-pressed", "false");
           b.setAttribute("data-song-title", song.title);
-          var dot = document.createElement("span"); dot.className = "dot"; dot.style.backgroundColor = r.hex;
+          var dot = document.createElement("span"); dot.className = "dot";
+          if (r.isSeries) dot.style.background = "linear-gradient(180deg,#FF74B8 0 17%,#2E6FE8 17% 34%,#FFB81C 34% 51%,#0BB48F 51% 68%,#38B6E8 68% 85%,#FF7A1A 85% 100%)";
+          else dot.style.backgroundColor = r.hex;
           var tx = document.createElement("span");
           var n1 = document.createElement("span"); n1.className = "inm"; n1.textContent = song.title;
-          var n2 = document.createElement("span"); n2.className = "icl"; n2.textContent = r.reason + " ・ " + r.colorName;
+          if (r.isSeries) {
+            var bd = document.createElement("span");
+            bd.className = "series-badge"; bd.textContent = "全体曲";
+            n1.appendChild(bd);
+          }
+          var n2 = document.createElement("span"); n2.className = "icl"; n2.textContent = r.isSeries ? "アイマス全体曲 ・ 全ブランドカラーを短冊表示" : (r.reason + " ・ " + r.colorName);
           tx.appendChild(n1); tx.appendChild(document.createElement("br")); tx.appendChild(n2);
           b.appendChild(dot); b.appendChild(tx);
           b.addEventListener("click", function(){ applySong(song); pokeUI(); });
@@ -1647,7 +1756,7 @@
     })();
 
     /* 初期表示 */
-    setColor("#FF8FBF", "島村卯月", "シンデレラガールズ ・ ピンク ・ CV：大橋彩香");
+    setColor("#FF8FBF", "島村卯月", "シンデレラガールズ ・ ピンク ・ CV：大橋彩香", false, false, { text: "島村卯月", kind: "idol" });
     state.cyclePos = 12;
     setTimeout(function(){ $("hintTop").style.opacity = "0"; }, 5000);
     </script>
