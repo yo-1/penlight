@@ -127,6 +127,11 @@
       }
       input[type="search"]::placeholder { color: #8f8f9c; }
       #idolList { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: .45rem; margin-top: .55rem; }
+      .brand-head {
+        grid-column: 1 / -1; font-weight: 800; font-size: .95rem; color: #fff;
+        padding: .55rem .1rem .05rem; border-bottom: 1px solid rgba(255,255,255,.14);
+      }
+      .brand-head:first-child { padding-top: .1rem; }
       .idol {
         display: flex; align-items: center; gap: .5rem; text-align: left;
         background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
@@ -631,6 +636,7 @@
       ["ml","周防桃子","桃子","すおうももこ","ももこ","#efb864","オレンジ","渡部恵子","わたべけいこ","","angel"],
       ["ml","ジュリア","ジュリア","じゅりあ","じゅりあ","#d7385f","赤","愛美","あいみ","","angel"],
       ["ml","白石紬","紬","しらいしつむぎ","つむぎ","#ebe1ff","薄紫","南早紀","みなみさき","","angel"],
+      ["ml","舞浜歩","歩","まいはまあゆみ","あゆみ","#e25a9b","ピンク","高橋未奈美","たかはしみなみ","","princess"],
       /* SideM */
       ["sm","天道輝","輝","てんどうてる","てる","#e1261c","赤","仲村宗悟","なかむらしゅうご","DRAMATIC STARS","physical"],
       ["sm","桜庭薫","薫","さくらばかおる","かおる","#004ebc","青","内田雄馬","うちだゆうま","DRAMATIC STARS","intelli"],
@@ -723,7 +729,8 @@
       ["gk","秦谷美鈴","美鈴","はたやみすず","みすず","#7a99cf","水色","春咲暖","はるさきのん","",""],
       ["gk","十王星南","星南","じゅうおうせな","せな","#f6ae54","オレンジ","陽高真白","ようこうましろ","",""],
       ["gk","雨夜燕","燕","あまやつばめ","つばめ","#7b68ee","青","天音ゆかり","あまねゆかり","",""],
-      ["gk","姫崎莉波","莉波","ひめさきりなみ","りなみ","#f6adc6","薄ピンク","薄井友里","うすいゆり","",""]
+      ["gk","姫崎莉波","莉波","ひめさきりなみ","りなみ","#f6adc6","薄ピンク","薄井友里","うすいゆり","",""],
+      ["gk","真城優","優","ましろゆう","ゆう","#f0f8ff","白","","","",""]
     ];
     /* 公式コンサートライトを実際に所持しているシンデレラガールズのアイドル（和田さんの所持リストより、96名） */
     var OWNED_CG = [
@@ -1617,9 +1624,6 @@
     function renderIdols(){
       var wrap = $("idolList"); wrap.innerHTML = "";
       var list = IDOL.filter(idolMatches);
-      var totalCount = list.length;
-      var cap = ownedOnly ? 200 : 80;
-      if (totalCount > cap) list = list.slice(0, cap);
       if (!list.length) {
         var d = document.createElement("div"); d.className = "empty-note";
         d.textContent = ownedOnly
@@ -1627,7 +1631,16 @@
           : "見つかりませんでした。名前の一部や読みでも探せます。";
         wrap.appendChild(d); return;
       }
+      var grouped = brandFilter === "all" && !idolQuery.trim() && !ownedOnly;
+      var lastBrand = "";
       list.forEach(function(idol){
+        if (grouped && idol.brand !== lastBrand) {
+          lastBrand = idol.brand;
+          var bh = document.createElement("div");
+          bh.className = "brand-head";
+          bh.textContent = BRANDS[idol.brand];
+          wrap.appendChild(bh);
+        }
         var b = document.createElement("button");
         b.type = "button"; b.className = "idol"; b.setAttribute("data-idx", idol.idx);
         b.setAttribute("aria-pressed", "false");
@@ -1646,11 +1659,6 @@
         b.addEventListener("click", function(){ setIdolColor(idol); pokeUI(); });
         wrap.appendChild(b);
       });
-      if (totalCount > list.length) {
-        var note = document.createElement("div"); note.className = "empty-note";
-        note.textContent = totalCount + "人中 " + list.length + "人を表示しています。名前・CV名・ユニット名で検索すると絞り込めます。";
-        wrap.appendChild(note);
-      }
       markIdols();
     }
     function markIdols(){
