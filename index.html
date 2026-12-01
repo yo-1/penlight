@@ -338,7 +338,7 @@
         <div class="sec-label">ブランドで絞り込む</div>
         <div class="chips" id="songBrandChips"></div>
         <div id="songList"></div>
-        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（ユニットカラーが無いユニットは、オリジナルメンバーのアイドルカラーを短冊状に並べて表示します。メンバーが特定できないユニットはセンターのアイドルの色、それも無い場合はブランドカラーです）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。ただし「固有色」の印が付いた曲は、歌唱者の色より曲そのものの固有色が最優先されます。色替えパターンのある曲（固有色に段階がある曲）は最初の段階の色で点灯し、点灯画面（パネルを隠した状態）をタップするたびに次の段階の色へ進みます。短冊表示の曲は、タップで帯の色を1色ずつ全画面表示に切り替えて進み、最後の色の次は短冊表示に戻ります。現在の段階（何色目か・色名）は出典表示に出ます。「Lunatic Show」は例外で、まず LS（星輝子・白坂小梅の2人）の短冊表示で点灯し、タップで KBKYZD（星輝子・白坂小梅・輿水幸子・小早川紗枝・姫川友紀の5人）の短冊表示に切り替わり、もう一度タップすると LS に戻ります。現在の形態は出典表示に出ます。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
+        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（ユニットカラーが無いユニットは、オリジナルメンバーのアイドルカラーを短冊状に並べて表示します。メンバーが特定できないユニットはセンターのアイドルの色、それも無い場合はブランドカラーです）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。ただし「固有色」の印が付いた曲は、歌唱者の色より曲そのものの固有色が最優先されます。色替えパターンのある曲（固有色に段階がある曲）は最初の段階の色で点灯し、点灯画面（パネルを隠した状態）をタップするたびに次の段階の色へ進みます。短冊表示の曲は、タップで帯の色を1色ずつ全画面表示に切り替えて進み、最後の色の次は短冊表示に戻ります。現在の段階（何色目か・色名）は出典表示に出ます。座席位置で色分けされる曲（「Twilight Sky」の前方オレンジ／後方青、「ハナムケのハナタバ」の左が青／右がオレンジなど）は短冊にはせず、最初の位置の色の単色で点灯し、タップで位置ごとの単色に切り替わります。出典表示には現在の位置と色が出ます。「Lunatic Show」は例外で、まず LS（星輝子・白坂小梅の2人）の短冊表示で点灯し、タップで KBKYZD（星輝子・白坂小梅・輿水幸子・小早川紗枝・姫川友紀の5人）の短冊表示に切り替わり、もう一度タップすると LS に戻ります。現在の形態は出典表示に出ます。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
       </div>
 
       <!-- モード・音声 -->
@@ -1309,7 +1309,10 @@
        （デレステ／ミリシタのMV演出やファンのライブガイドに基づく）。
        固有色がある曲は、ソロ／ユニット／属性／ブランド等の色ターゲットより
        固有色を最優先で使う。colors が1色ならその色で点灯し、複数色・色替えの曲は
-       全体曲と同じ短冊表示で色のセットを縦帯に並べる。note は色替えのパターン注記。 */
+       全体曲と同じ短冊表示で色のセットを縦帯に並べる。note は色替えのパターン注記。
+       sides がある曲は会場内の座席位置による色分け（前方／後方、左／右など）で、
+       観客1人はどちらか一方の色だけを出すため短冊にはせず、最初の位置の色の
+       単色で点灯し、タップで位置ごとの単色を切り替える。 */
     var INHERENT_HEX = {
       "ウルトラオレンジ": "#ff5a00", "オレンジ": "#ff8c1a", "赤": "#ff2020",
       "青": "#1e50ff", "水色": "#3fc9ff", "紫": "#9b30ff", "白": "#ffffff",
@@ -1344,7 +1347,7 @@
       "Snow Wings": { colors: ["白"] },
       "With Love": { colors: ["白"] },
       "Needle Light": { colors: ["緑"] },
-      "Twilight Sky": { colors: ["オレンジ","青"], note: "前方オレンジ／後方青の色分け" },
+      "Twilight Sky": { colors: ["オレンジ","青"], note: "前方オレンジ／後方青の色分け", sides: ["前方","後方"] },
       "小さな恋の密室事件": { colors: ["水色","赤","白"], note: "水色→『キャー！』で赤→Cメロから白" },
       "アンデッド・ダンスロック": { colors: ["水色","紫","赤"], note: "水色＋紫→サビで赤" },
       "お願い！シンデレラ": { colors: ["ピンク","青","黄色"], note: "属性パートごとにピンク／青／黄" },
@@ -1364,7 +1367,7 @@
       /* シャイニーカラーズ */
       "Multicolored Sky": { colors: ["ウルトラオレンジ"], note: "落ちサビでオレンジに切り替え" },
       "Dye the sky.": { colors: ["青","赤"], note: "青→赤" },
-      "ハナムケのハナタバ": { colors: ["青","オレンジ"], note: "左が青／右がオレンジの色分け" },
+      "ハナムケのハナタバ": { colors: ["青","オレンジ"], note: "左が青／右がオレンジの色分け", sides: ["左","右"] },
       /* SideM */
       "Beyond The Dream": { colors: ["赤","青","黄色"], note: "コールに合わせて赤→青→黄" }
     };
@@ -1402,6 +1405,7 @@
        { title, sub, bands:[{hex,name,label}], stripBands, pattern:bool, pos }
        pattern の pos は段階（0始まり）。短冊の pos は -1＝短冊表示、0〜＝その帯を全画面表示。
        dual:true のときは forms:[{sub,bands}] の短冊同士を formPos で切り替える（Lunatic Show 用）。
+       stageSubs があるときは段階ごとの出典表示をそのまま使う（座席位置で色分けされる曲用）。
        setColor / setStripColor はこれを解除するので、使う側は描画の後にセットし直す。 */
     var tapCtx = null;
 
@@ -1496,6 +1500,8 @@
     }
     /* ---- タップ色替え（色替えパターンの段階送り／短冊の帯送り） ---- */
     function stageSub(tc){
+      /* 座席位置で色分けされる曲は、段階ごとに決まった出典表示（例：曲の固有色（前方：オレンジ））を使う */
+      if (tc.stageSubs && tc.stageSubs[tc.pos]) return tc.stageSubs[tc.pos];
       return tc.sub + " ・ " + (tc.pos + 1) + "/" + tc.bands.length + "色目：" + tc.bands[tc.pos].name;
     }
     function renderTapStage(){
@@ -2294,10 +2300,12 @@
         var reason = "曲の固有色（" + names + "）" + (inh.note ? " ・ " + inh.note : "");
         /* 色替えパターン（段階がある曲）か：注記に段階の進行が書かれているもの */
         var isPattern = !!(inh.note && (/→/.test(inh.note) || inh.note.indexOf("切り替え") >= 0 || inh.note.indexOf("シーケンス") >= 0));
+        /* 座席位置による色分けか：sides が色と同数そろっているもの（時間の切り替えとは別扱い） */
+        var isSeatSplit = !!(inh.sides && inh.sides.length === cols.length && cols.length >= 2);
         if (cols.length === 1) {
           return { inherent: true, hex: cols[0].hex, colorName: cols[0].name, reason: reason, center: null, note: inh.note || "", isPattern: isPattern };
         }
-        return { inherent: true, isStrip: true, colors: cols, hex: cols[0].hex, colorName: names, reason: reason, center: null, note: inh.note || "", isPattern: isPattern };
+        return { inherent: true, isStrip: true, colors: cols, hex: cols[0].hex, colorName: names, reason: reason, center: null, note: inh.note || "", isPattern: isPattern, isSeatSplit: isSeatSplit, sides: isSeatSplit ? inh.sides.slice() : null };
       }
       var t = song.target;
       if (t === "series") {
@@ -2379,6 +2387,17 @@
         return;
       }
       if (r.isStrip) {
+        if (r.inherent && r.isSeatSplit) {
+          /* 座席位置で色分けされる曲：短冊にはせず、最初の位置の色の単色で点灯し、
+             タップで位置ごとの単色を切り替える。出典表示には現在の位置を出す。
+             楽曲リストの注記（r.reason）は従来どおり色分けの説明のままにする。 */
+          var seatSubs = r.colors.map(function(c, ci){
+            return "曲の固有色（" + r.sides[ci] + "：" + c.name + "）";
+          });
+          tapCtx = { title: song.title, sub: seatSubs[0], stageSubs: seatSubs, bands: r.colors, stripBands: null, pattern: true, pos: 0 };
+          renderTapStage();
+          return;
+        }
         if (r.inherent && r.isPattern) {
           /* 色替えパターンの曲：最初の段階の色で点灯し、タップで次の段階へ進む */
           tapCtx = { title: song.title, sub: r.reason, bands: r.colors, stripBands: null, pattern: true, pos: 0 };
