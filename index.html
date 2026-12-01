@@ -1811,17 +1811,24 @@
       if (e.key === "ArrowLeft") cycle(-1);
     });
 
-    /* ---- パネルの自動非表示 ---- */
+    /* ---- パネルの自動非表示（無操作が続いたときだけ） ---- */
     var hideTimer = null;
     function pokeUI(){
       document.body.classList.remove("ui-hidden");
       if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(function(){ document.body.classList.add("ui-hidden"); }, 6000);
+      hideTimer = setTimeout(function(){ document.body.classList.add("ui-hidden"); }, 20000);
     }
-    /* パネル内の操作中だけ自動非表示タイマーを延ばす（点灯画面のタップは togglePanel が扱う） */
-    document.addEventListener("pointerdown", function(e){
+    /* パネル内の操作中は自動非表示タイマーを延ばす（点灯画面のタップは togglePanel が扱う）。
+       タップだけでなく、リストのスクロール・検索入力・キー操作でも延ばす
+       （眺めている・読み進めている最中に閉じないように） */
+    function pokeIfPanel(e){
       if (e.target.closest && e.target.closest("#panel")) pokeUI();
-    }, true);
+    }
+    document.addEventListener("pointerdown", pokeIfPanel, true);
+    document.addEventListener("scroll", pokeIfPanel, true);
+    document.addEventListener("wheel", pokeIfPanel, { capture: true, passive: true });
+    document.addEventListener("input", pokeIfPanel, true);
+    document.addEventListener("keydown", pokeIfPanel, true);
     $("hideBtn").addEventListener("click", function(){ document.body.classList.add("ui-hidden"); });
     $("showBtn").addEventListener("click", function(){ pokeUI(); });
     pokeUI();
