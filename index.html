@@ -338,7 +338,7 @@
         <div class="sec-label">ブランドで絞り込む</div>
         <div class="chips" id="songBrandChips"></div>
         <div id="songList"></div>
-        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（ユニットカラーが無いユニットは、オリジナルメンバーのアイドルカラーを短冊状に並べて表示します。メンバーが特定できないユニットはセンターのアイドルの色、それも無い場合はブランドカラーです）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。ただし「固有色」の印が付いた曲は、歌唱者の色より曲そのものの固有色が最優先されます。色替えパターンのある曲（固有色に段階がある曲）は最初の段階の色で点灯し、点灯画面（パネルを隠した状態）をタップするたびに次の段階の色へ進みます。短冊表示の曲は、タップで帯の色を1色ずつ全画面表示に切り替えて進み、最後の色の次は短冊表示に戻ります。現在の段階（何色目か・色名）は出典表示に出ます。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
+        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（ユニットカラーが無いユニットは、オリジナルメンバーのアイドルカラーを短冊状に並べて表示します。メンバーが特定できないユニットはセンターのアイドルの色、それも無い場合はブランドカラーです）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。ただし「固有色」の印が付いた曲は、歌唱者の色より曲そのものの固有色が最優先されます。色替えパターンのある曲（固有色に段階がある曲）は最初の段階の色で点灯し、点灯画面（パネルを隠した状態）をタップするたびに次の段階の色へ進みます。短冊表示の曲は、タップで帯の色を1色ずつ全画面表示に切り替えて進み、最後の色の次は短冊表示に戻ります。現在の段階（何色目か・色名）は出典表示に出ます。「Lunatic Show」は例外で、まず LS（星輝子・白坂小梅の2人）の短冊表示で点灯し、タップで KBKYZD（星輝子・白坂小梅・輿水幸子・小早川紗枝・姫川友紀の5人）の短冊表示に切り替わり、もう一度タップすると LS に戻ります。現在の形態は出典表示に出ます。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
       </div>
 
       <!-- モード・音声 -->
@@ -1401,6 +1401,7 @@
     /* タップ色替えの文脈：色替えパターンの曲／短冊表示の曲でのみ立つ。
        { title, sub, bands:[{hex,name,label}], stripBands, pattern:bool, pos }
        pattern の pos は段階（0始まり）。短冊の pos は -1＝短冊表示、0〜＝その帯を全画面表示。
+       dual:true のときは forms:[{sub,bands}] の短冊同士を formPos で切り替える（Lunatic Show 用）。
        setColor / setStripColor はこれを解除するので、使う側は描画の後にセットし直す。 */
     var tapCtx = null;
 
@@ -1499,6 +1500,13 @@
     }
     function renderTapStage(){
       var tc = tapCtx; if (!tc) return;
+      if (tc.dual) {
+        var form = tc.forms[tc.formPos];
+        tc.sub = form.sub; tc.bands = form.bands; tc.stripBands = form.bands;
+        setStripColor(tc.title, form.sub, form.bands, form.bands[0].hex);
+        tapCtx = tc;
+        return;
+      }
       if (tc.pos < 0) {
         /* 短冊表示に戻す */
         setStripColor(tc.title, tc.sub, tc.stripBands, tc.stripBands[0].hex);
@@ -1521,6 +1529,11 @@
     function advanceTap(){
       if (!tapCtx) { cycle(1); return; }
       var tc = tapCtx;
+      if (tc.dual) {
+        tc.formPos = (tc.formPos + 1) % tc.forms.length;
+        renderTapStage();
+        return;
+      }
       if (tc.pattern) {
         tc.pos = (tc.pos + 1) % tc.bands.length;
       } else {
@@ -2327,6 +2340,35 @@
       var navInfo = currentSongNavList(song);
       setNav("song", navInfo.list, navInfo.index);
       var r = resolveSong(song);
+      if (song.title === "Lunatic Show") {
+        /* 2段階切り替え：LS（星輝子・白坂小梅の2人）⇔ KBKYZD（5人）。
+           選曲時は LS の短冊で点灯し、タップで KBKYZD の短冊、もう一度タップで LS に戻る。
+           楽曲リストのドットは resolveSong の5人版グラデーションのまま使う。 */
+        var toBands = function(names){
+          var out = [];
+          names.forEach(function(nm){
+            var idol = findIdolByName(nm);
+            if (idol) out.push({ hex: idol.hex, name: idol.name, label: idol.name });
+          });
+          return out;
+        };
+        var lsBands = toBands(["星輝子","白坂小梅"]);
+        var kbBands = toBands(["星輝子","白坂小梅","輿水幸子","小早川紗枝","姫川友紀"]);
+        if (lsBands.length === 2 && kbBands.length === 5) {
+          tapCtx = {
+            title: song.title,
+            sub: "LS（星輝子・白坂小梅）",
+            bands: lsBands, stripBands: lsBands, pattern: false, pos: -1,
+            dual: true, formPos: 0,
+            forms: [
+              { sub: "LS（星輝子・白坂小梅）", bands: lsBands },
+              { sub: "KBKYZD（星輝子・白坂小梅・輿水幸子・小早川紗枝・姫川友紀）", bands: kbBands }
+            ]
+          };
+          renderTapStage();
+          return;
+        }
+      }
       if (r.isSeries) {
         setSeriesColor(song.title);
         var sbands = BRANDC.map(function(b){
