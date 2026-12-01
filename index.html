@@ -337,7 +337,7 @@
         <div class="sec-label">ブランドで絞り込む</div>
         <div class="chips" id="songBrandChips"></div>
         <div id="songList"></div>
-        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（無いユニットはセンターのアイドルの色）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。ただし「固有色」の印が付いた曲は、歌唱者の色より曲そのものの固有色が最優先されます。固有色が複数色・色替えの曲は、その色のセットを短冊状に並べて表示し、色替えのパターンは出典表示に注記します。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
+        <p class="warn">曲をタップすると、ルールに従って色が自動で決まります。ソロ曲はそのアイドルの色、ユニット曲はユニットカラー（ユニットカラーが無いユニットは、オリジナルメンバーのアイドルカラーを短冊状に並べて表示します。メンバーが特定できないユニットはセンターのアイドルの色、それも無い場合はブランドカラーです）、属性曲は属性カラー、ブランド全体曲はブランドカラー、グループ曲はセンターのアイドルの色です。ただし「固有色」の印が付いた曲は、歌唱者の色より曲そのものの固有色が最優先されます。固有色が複数色・色替えの曲は、その色のセットを短冊状に並べて表示し、色替えのパターンは出典表示に注記します。「全体曲」の印が付いたアイマス全体曲は1色ではなく、全6ブランドのブランドカラーを短冊状に並べて表示します。決まった色の出典は、パネル上部と点灯画面の左下に小さく表示され、点灯画面の中央には出典（ブランド名・ユニット名・アイドル名）のロゴ風ラベルが出ます。</p>
       </div>
 
       <!-- モード・音声 -->
@@ -816,8 +816,10 @@
          "idol:名前"        … そのアイドルの色（ソロ曲／センター指定にも使う）
          "attr:属性名"      … 属性カラー（例 attr:Princess）
          "unit:ユニット名"  … ユニットカラー（定義済みユニットのみ。定義が無いユニットは
-                               色がブランドカラーにフォールバックし、出典表示にはユニット名が出る）
-         "unit:ユニット名>センター名" … ユニットカラーが無い場合、センターのアイドルの色
+                               オリジナルメンバーのアイドルカラーを短冊状に表示する。
+                               メンバーが特定できないユニットはブランドカラーにフォールバック）
+         "unit:ユニット名>センター名" … ユニットカラーが無い場合、短冊の先頭にセンターを置く。
+                               メンバーが特定できない場合はセンターのアイドルの色
        曲を増やすときは、この配列に1行足すだけでよい。 */
     var SONGS = [
       /* アイマス全体曲（シリーズ全体曲） */
@@ -2124,6 +2126,70 @@
       }
       return null;
     }
+    /* ユニットカラーが無いユニットの「オリジナルメンバー（歌唱メンバー）」名簿。
+       キーは楽曲データ側のユニット名。ここに無いユニットでも、ユニット名の（　）内に
+       メンバーが並記されている場合と、アイドルデータに所属ユニットが記録されている
+       場合はそちらから特定する。いずれでも特定できないユニットは従来どおり
+       センター／ブランドカラーにフォールバックする。 */
+    var UNIT_MEMBERS = {
+      "竜宮小町": ["水瀬伊織","三浦あずさ","双海亜美"],
+      "あんきら": ["双葉杏","諸星きらり"],
+      "LiPPS": ["速水奏","塩見周子","城ヶ崎美嘉","宮本フレデリカ","一ノ瀬志希"],
+      "new generations": ["島村卯月","渋谷凛","本田未央"],
+      "Triad Primus": ["渋谷凛","北条加蓮","神谷奈緒"],
+      "LOVE LAIKA": ["新田美波","アナスタシア"],
+      "CANDY ISLAND": ["双葉杏","緒方智絵里","三村かな子"],
+      "凸レーション": ["城ヶ崎莉嘉","城ヶ崎美嘉","赤城みりあ"],
+      "*(Asterisk)": ["城ヶ崎美嘉","城ヶ崎莉嘉"],
+      "ファミリアツイン": ["城ヶ崎美嘉","城ヶ崎莉嘉"],
+      "individuals": ["一ノ瀬志希","二宮飛鳥"],
+      "ロック・ザ・ビート": ["多田李衣菜","木村夏樹"],
+      "レイジー・レイジー": ["宮本フレデリカ","一ノ瀬志希"],
+      "ダークイルミネイト": ["二宮飛鳥","神崎蘭子"],
+      "P.C.S": ["島村卯月","小日向美穂","五十嵐響子"],
+      "ポジティブパッション": ["本田未央","日野茜","高森藍子"],
+      "セクシーギルティ": ["片桐早苗","及川雫","堀裕子"],
+      "羽衣小町": ["小早川紗枝","塩見周子"],
+      "レジェンドデイズ": ["春日未来","最上静香","伊吹翼","北沢志保","箱崎星梨花"],
+      "乙女ストーム!": ["所恵美","高坂海美","佐竹美奈子","福田のり子","舞浜歩"],
+      "夜想令嬢-GRAC&E NOCTURNE-": ["二階堂千鶴","白石紬"],
+      "Cleasky": ["島原エレナ","宮尾美也"],
+      "D/Zeal": ["最上静香","ジュリア"],
+      "クレシェンドブルー": ["最上静香","北沢志保","野々原茜","箱崎星梨花","北上麗花"],
+      "トゥインクルリズム": ["矢吹可奈","中谷育","エミリー"]
+    };
+    /* ユニットのオリジナルメンバーを既存データから特定する。
+       特定できれば { members: [IDOL...], fromParen: bool }、できなければ null を返す。
+       センター指定がある場合はそのメンバーを先頭に置く（名簿に無いセンターは
+       歌唱メンバーとして先頭に加える）。短冊にできるのは2人以上そろった場合のみ。 */
+    function findUnitMembers(brandKey, unitName, centerName){
+      var names = null, fromParen = false;
+      var pm = unitName.match(/（([^）]+)）/);
+      if (pm) { names = pm[1].split("・"); fromParen = true; }
+      if (!names && UNIT_MEMBERS[unitName]) names = UNIT_MEMBERS[unitName].slice();
+      if (!names) {
+        /* 所属ユニットがアイドルデータに記録されているブランド（シャニ／SideM）は逆引きする */
+        var canon = UNIT_NAME_MAP[unitName] || unitName;
+        var rev = [];
+        for (var i = 0; i < IDOL.length; i++)
+          if (IDOL[i].brand === brandKey && (IDOL[i].unit === unitName || IDOL[i].unit === canon)) rev.push(IDOL[i].name);
+        if (rev.length) names = rev;
+      }
+      if (!names) return null;
+      var members = [];
+      names.forEach(function(nm){
+        var idol = findIdolByName(nm);
+        if (idol && idol.brand === brandKey) members.push(idol);
+      });
+      if (centerName) {
+        var ci = -1;
+        for (var j = 0; j < members.length; j++) if (members[j].name === centerName) ci = j;
+        if (ci > 0) { var mv = members.splice(ci, 1)[0]; members.unshift(mv); }
+        else if (ci < 0) { var cen = findIdolByName(centerName); if (cen && cen.brand === brandKey) members.unshift(cen); }
+      }
+      if (members.length < 2) return null;
+      return { members: members, fromParen: fromParen };
+    }
     /* 色ターゲットを実際の色と「なぜその色か」に解決する */
     function resolveSong(song){
       /* 曲の固有色が最優先（ソロ／ユニット／属性／ブランド等のターゲットより先に判定） */
@@ -2155,11 +2221,19 @@
         if (gt >= 0) { unitName = rest.slice(0, gt); centerName = rest.slice(gt + 1); }
         var u = findUnitColor(song.brand, unitName);
         if (u) return { hex: u.hex, colorName: u.colorName, reason: unitName + " ユニットカラー", center: { text: unitName, kind: "unit" } };
+        /* ユニットカラーが無いユニット：オリジナルメンバーのアイドルカラーを短冊状に並べる */
+        var um = findUnitMembers(song.brand, unitName, centerName);
+        if (um) {
+          var mcols = um.members.map(function(m){ return { name: m.name, hex: m.hex }; });
+          var mnames = um.members.map(function(m){ return m.name; }).join("・");
+          var mreason = um.fromParen ? unitName : unitName + "（" + mnames + "）";
+          return { isStrip: true, unitStrip: true, colors: mcols, hex: mcols[0].hex, colorName: mnames, reason: mreason, center: null };
+        }
         if (centerName) {
           var c = findIdolByName(centerName);
           if (c) return { hex: c.hex, colorName: c.colorName, reason: unitName + " センター " + c.name + "の色", center: { text: c.name, kind: "idol" } };
         }
-        /* ユニットカラー定義が無いユニット：色はブランドカラーにフォールバックするが、出典表示にはユニット名を出す */
+        /* メンバーも特定できないユニット：色はブランドカラーにフォールバックするが、出典表示にはユニット名を出す */
         var fb2 = findBrandColor(song.brand);
         if (fb2) return { hex: fb2.hex, colorName: fb2.colorName, reason: unitName + "（ユニットカラーなし ・ " + BRANDS[song.brand] + " ブランドカラー）", center: { text: unitName.split("（")[0], kind: "unit" } };
       }
@@ -2255,7 +2329,7 @@
             ib.className = "inherent-badge"; ib.textContent = "固有色";
             n1.appendChild(ib);
           }
-          var n2 = document.createElement("span"); n2.className = "icl"; n2.textContent = r.isSeries ? "アイマス全体曲 ・ 全ブランドカラーを短冊表示" : (r.inherent ? r.reason : (r.reason + " ・ " + r.colorName));
+          var n2 = document.createElement("span"); n2.className = "icl"; n2.textContent = r.isSeries ? "アイマス全体曲 ・ 全ブランドカラーを短冊表示" : ((r.inherent || r.unitStrip) ? r.reason : (r.reason + " ・ " + r.colorName));
           tx.appendChild(n1); tx.appendChild(document.createElement("br")); tx.appendChild(n2);
           b.appendChild(dot); b.appendChild(tx);
           b.addEventListener("click", function(){ applySong(song); pokeUI(); });
