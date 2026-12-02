@@ -2512,13 +2512,13 @@
       s.ntitle = norm(s.title); s.nyomi = norm(s.yomi); s.res = resolveSong(s);
     });
 
-    var songBrandFilter = "all", songQuery = "";
+    var songBrandFilter = "series", songQuery = "";
     (function(){
       var chipsW = $("songBrandChips");
-      [["all","すべて"],["series","全体曲"]].concat(Object.keys(BRANDS).map(function(k){ return [k, BRANDS[k]]; })).forEach(function(pair){
+      [["series","全体曲"]].concat(Object.keys(BRANDS).map(function(k){ return [k, BRANDS[k]]; })).forEach(function(pair){
         var b = document.createElement("button");
         b.type = "button"; b.className = "chip"; b.textContent = pair[1];
-        b.setAttribute("aria-pressed", pair[0] === "all" ? "true" : "false");
+        b.setAttribute("aria-pressed", pair[0] === "series" ? "true" : "false");
         b.setAttribute("data-sbrand", pair[0]);
         b.addEventListener("click", function(){
           songBrandFilter = pair[0];
@@ -2536,11 +2536,13 @@
       });
     })();
     function songMatches(song){
-      if (songBrandFilter === "series") { if (song.target !== "series") return false; }
-      else if (songBrandFilter !== "all" && song.brand !== songBrandFilter) return false;
-      if (!songQuery) return true;
-      var q = songQuery.trim(), nq = norm(q);
-      if (!nq) return true;
+      var q = songQuery ? songQuery.trim() : "", nq = q ? norm(q) : "";
+      if (!nq) {
+        /* 検索語が無いときだけ、ブランドチップで絞り込む */
+        if (songBrandFilter === "series") return song.target === "series";
+        return song.brand === songBrandFilter;
+      }
+      /* 曲名検索はチップの選択によらず全曲が対象 */
       return song.title.indexOf(q) >= 0 || song.ntitle.indexOf(nq) >= 0 || song.nyomi.indexOf(nq) >= 0;
     }
     function renderSongs(){
@@ -2549,10 +2551,9 @@
       var any = false;
       ["series"].concat(Object.keys(BRANDS)).forEach(function(bk){
         var list = SONGC.filter(function(s){
-          if (songBrandFilter === "series") return s.target === "series" && songMatches(s);
+          if (bk === "series") return s.target === "series" && songMatches(s);
           return s.brand === bk && songMatches(s);
         });
-        if (bk === "series" && songBrandFilter !== "all" && songBrandFilter !== "series") list = [];
         if (!list.length) return;
         any = true;
         var lab = document.createElement("div"); lab.className = "sec-label";
@@ -2652,9 +2653,9 @@
           } else if (found.length > 1) {
             status.innerHTML = "「<span class='heard'></span>」→ 候補が " + found.length + " 曲あります。一覧から選んでください";
             status.querySelector(".heard").textContent = finalText;
-            $("songSearch").value = finalText; songQuery = finalText; songBrandFilter = "all";
+            $("songSearch").value = finalText; songQuery = finalText; songBrandFilter = "series";
             var cs = $("songBrandChips").querySelectorAll(".chip");
-            for (var i = 0; i < cs.length; i++) cs[i].setAttribute("aria-pressed", cs[i].getAttribute("data-sbrand") === "all" ? "true" : "false");
+            for (var i = 0; i < cs.length; i++) cs[i].setAttribute("aria-pressed", cs[i].getAttribute("data-sbrand") === "series" ? "true" : "false");
             renderSongs();
           } else {
             status.innerHTML = "「<span class='heard'></span>」に一致する曲が見つかりませんでした。曲名をはっきり言うと確実です";
